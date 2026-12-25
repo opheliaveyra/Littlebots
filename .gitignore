@@ -1,0 +1,13 @@
+data/
+.venv/
+__pycache__/
+.env
+*.sqlite3*
+.env.*
+*.db
+*.log
+*.pem
+*.key
+principal.txt
+student.txt
+.DS_Store
