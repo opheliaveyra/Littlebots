@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "little-bots": {
+      "type": "sse",
+      "url": "https://garden.example.org/sse",
+      "headers": {"Authorization": "Bearer REPLACE_WITH_STUDENT_CARD"}
+    }
+  }
+}

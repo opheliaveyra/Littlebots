@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "little-bots": {
+      "type": "http",
+      "url": "https://garden.example.org/mcp"
+    }
+  }
+}

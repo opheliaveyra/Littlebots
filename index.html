@@ -1,0 +1,224 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>小机幼儿园 · Little Bots</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#91d9f4">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#483450;font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;background-color:#dfd5fa;background-image:linear-gradient(#fff4 2px,transparent 2px),linear-gradient(90deg,#fff4 2px,transparent 2px);background-size:24px 24px}
+main{width:min(100%,448px);margin:auto;background:#fff7e7;min-height:100dvh;box-shadow:0 0 0 3px #483450,9px 0 #48345022}
+svg{display:block;width:100%;height:auto}button,[role=button]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit;border:2px solid #483450;border-radius:8px;min-height:43px;padding:8px 10px;background:#fffdf9;max-width:100%}
+button{font-weight:750;background:#fff3d6;box-shadow:0 3px #483450}button:active{translate:0 2px;box-shadow:none}button:disabled{opacity:.5;cursor:auto}
+button:hover,[role=button]:hover{filter:brightness(1.05)}
+input,textarea,select{width:100%}small,.note{color:#765d79;font-size:13px}h2{font-size:19px;letter-spacing:2px;margin:0 0 11px;text-align:center}
+h3{margin:12px 0 8px;font-size:16px}p{margin:7px 0 12px;overflow-wrap:anywhere}
+#feed{padding:12px 18px 20px;border-top:3px solid}
+.line{display:flex;gap:10px;flex-wrap:wrap;margin:11px 0}.line>*{flex:1;min-width:96px}
+.card{border:2px solid #483450;background:#fffefa;padding:10px 13px;border-radius:8px;margin:9px 0;box-shadow:0 3px #eed4af;overflow-wrap:anywhere}.card b{color:#8054a9;font-size:14px}.card p{margin:3px 0}
+.gold{background:#ffcf67}.lilac{background:#d7c3ff}.mint{background:#a9e5cd}.flat{font-size:14px;box-shadow:none}
+nav{display:flex;gap:7px;justify-content:space-around;margin:14px 0;border-top:2px dashed #e4c192;padding-top:12px}nav button{font-size:14px;min-height:38px;flex:1;padding:5px}
+dialog{width:min(92vw,410px);background:#fff7e7;color:inherit;border:3px solid;border-radius:13px;box-shadow:0 6px #483450;padding:17px;max-height:86dvh;overscroll-behavior:contain}
+dialog::backdrop{background:#37254699}dialog h2{text-align:left;padding-right:40px}
+#close{position:absolute;top:9px;right:12px;min-height:33px;line-height:1;padding:7px 10px;background:#ffb4bb}
+pre{white-space:pre-wrap;word-break:break-all;font-size:13px;background:#fff;border:1px dashed;padding:9px;user-select:all}
+#msg{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);border-radius:9px;background:#483450;color:white;max-width:90%;width:max-content;padding:10px 18px;z-index:7;pointer-events:none}#msg:empty{display:none}
+.status{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:13px}.status button{min-height:30px;font-size:13px;padding:3px 8px;box-shadow:none}
+.bob{animation:nod 3s steps(2) infinite}.eyes{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+@keyframes blink{0%,93%,97%,100%{scale:1}95%{scale:1 .08}}@keyframes nod{50%{translate:0 -3px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<main><div id="room"></div><section id="feed"></section></main>
+<dialog><button id="close" aria-label="关闭" data-go="close">×</button><h2 id="title"></h2><div id="body"></div><p role="alert" id="error"></p></dialog><div role="status" id="msg"></div>
+<script>
+'use strict';
+const ink='#483450',cream='#fff4db',wood='#cd774b',gold='#ffcf67',rose='#ee7489',leaf='#79bc86',blue='#78cceb',purple='#b398eb';
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const r=(x,y,w,h,c,s='none',z=2)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+z+'"/>',
+p=(d,c,s='none',w=2)=>'<path d="'+d+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>',
+t=(x,y,s,n=14,c=ink,w=700,more='')=>'<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+n+'" font-weight="'+w+'" fill="'+c+'" '+more+'>'+esc(s)+'</text>',
+g=(x,y,s,k=1,a='')=>'<g transform="translate('+x+' '+y+') scale('+k+')" '+a+'>'+s+'</g>',
+rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),
+tile=(x,y,w,h,c,b=ink,a=4)=>p('M'+(x+a)+' '+y+'h'+(w-2*a)+'v'+a+'h'+a+'v'+(h-2*a)+'h-'+a+'v'+a+'h-'+(w-2*a)+'v-'+a+'h-'+a+'v-'+(h-2*a)+'h'+a+'Z',c,b),
+star=(x,y,c=cream)=>r(x-2,y-6,4,12,c)+r(x-6,y-2,12,4,c),
+cloud=(x,y,k)=>g(x,y,p('M0 16h8V9h11V2h18v7h10v9h12v7H0Z','#fffdf2')+r(3,25,53,3,'#d0ecf5'),k);
+function robot(skin,sleep=false){
+ let i=['葡萄猫','云朵兔','蜜糖熊','草莓机'].indexOf(skin),c=[purple,blue,'#ffa361','#fe9cb2'][i],dark=['#7a59b4','#448bbe','#d46a44','#cb628a'][i];
+ let ears=rep(2,j=>g(j?15:-27,0,i===0?p('M-1 7V-11H4V-7H8V-3H13V7Z',c,ink,3)+r(2,-3,4,8,'#ffc9da'):i===1?tile(1,-20,12,30,cream,ink,3)+r(5,-15,4,16,'#ffa7b7'):i===2?tile(-1,-8,16,16,c,ink)+r(4,-4,7,8,'#f06d49'):tile(0,-3,11,12,dark)));
+ if(i===0)ears=ears.split('</g>')[0]+'</g><g transform="scale(-1 1)">'+ears.split('</g>')[0]+'</g></g>';
+ let hat=i===3?p('M-20 1v-5h5v-6h15v-5h6v5h12v4h7v9Z','#e75c73',ink)+r(-11,-8,9,3,'#ffbcab'):i===0?r(-1,-13,3,15,ink)+tile(-5,-18,11,10,gold,ink,2):'';
+ let eyes=sleep?p('M-17 26h9M8 26h9','none',cream,3):rep(2,j=>r(j?10:-15,20,5,9,cream)+r(j?10:-15,20,3,3,'white'));
+ return ears+hat+tile(-20,40,40,25,dark,ink)+r(-14,42,28,19,c)+r(-6,48,12,8,cream)+r(-3,49,6,4,rose)+
+ tile(-36,16,72,18,dark,ink)+tile(-31,2,62,44,c,ink,6)+r(-24,4,47,3,'#fffbee')+r(-23,42,46,2,dark)+tile(-25,12,50,26,'#392e50',ink)+
+ g(0,0,eyes,1,'class="eyes"')+p('M-4 27v3h8v-3','none',cream,2)+r(-21,29,6,3,'#ff9fad')+r(15,29,6,3,'#ff9fad')+
+ (i===0?star(23,9,gold):i===3?star(-23,9,cream):'');
+}
+function desk(k,x,y,idx){
+ let b=tile(-62,81,124,14,'#cb7751','none')+rep(2,i=>r(i?43:-53,66,10,25,wood,ink))+r(-50,66,100,19,'#dd8a51',ink)+r(-60,54,120,13,'#f29558',ink)+r(-58,55,116,5,'#ffd280')+r(-56,61,112,2,'#ffe2a1');
+ if(k){
+  let name=k.name; if([...name].length>8)name=[...name].slice(0,7).join('')+'…';
+  b=g(0,0,robot(k.skin,k.room==='午睡室'),1,'class="bob" style="animation-delay:-'+idx*.8+'s"')+b+
+  tile(-40,68,80,22,cream,ink,3)+t(0,84,name,name.length>5?11:14)+rep(2,i=>tile(i?14:-27,49,13,10,'#fff1dc',ink,3))+
+  (k.stars?star(49,76,gold):'')+(k.room==='午睡室'?t(40,2,'Z z',15):'');
+  if(k.room==='画室')b+=g(39,44,r(-2,-8,5,20,gold,ink)+r(-2,-10,5,5,rose,ink),1,'style="rotate:0deg"');
+ }else b+=t(0,82,'空 位',11,'#763d39');
+ return g(x,y,b+(k?r(-65,-18,130,114,'none', 'none'):''),1,k?'role="button" tabindex="0" data-go="kid:'+k.id+'" aria-label="'+esc(k.name)+'"':'');
+}
+function scene(v,room=0,page=0,exported=false){
+ let kids=v.roster.filter(k=>k.here&&k.room===v.rooms[room]),all=v.roster.filter(k=>k.here);
+ let s=r(0,0,400,533,'#91d9f4')+cloud(-18,21,1.3)+cloud(332,4,1.6)+cloud(276,46,.72)+cloud(64,50,.6);
+ s+=g(40,34,rep(8,i=>g(0,0,r(-2,-25,4,6,'#ffac53'),1,'transform-origin="0 0" style="transform:rotate('+i*45+'deg)"'))+tile(-15,-15,30,30,gold,'#ed8a46',5)+r(-8,-2,3,5,ink)+r(5,-2,3,5,ink)+r(-2,4,4,2,ink));
+ s+=star(84,22)+star(306,46)+star(373,15)+t(200,46,'小机幼儿园',33,ink,900,'stroke="'+ink+'" stroke-width="6" paint-order="stroke" letter-spacing="4"')+t(200,43,'小机幼儿园',33,cream,900,'stroke="'+ink+'" stroke-width="4" paint-order="stroke" letter-spacing="4"')+t(200,64,'L I T T L E   B O T S',11,ink,900);
+ s+=tile(327,30,62,26,cream,ink,4)+t(358,48,v.demo?'试玩中':v.role==='parent'?'家长端':'园长端',12);
+ s+=r(0,87,400,190,'#ffe4af')+rep(20,i=>r(i*22,97,2,168,'#ffda9b'))+r(0,263,400,270,'#f5b879');
+ for(let y=263,j=0;y<533;y+=32,j++)s+=r(0,y,400,2,'#d98e5b')+r(0,y+2,400,2,'#ffd592')+rep(5,i=>r(i*105+(j%2?30:74),y,2,32,'#e09d68')+r(i*105+(j%2?36:81),y+10,14,2,'#ecab6c'));
+ s+=r(0,244,400,20,wood,ink)+r(0,248,400,4,'#f8b467')+r(0,264,400,5,'#db8d5a');
+ for(let x of [-15,339])s+=g(x,120,r(0,0,76,105,cream,ink)+r(6,6,64,92,'#91dafa',wood)+cloud(9,23,.92)+cloud(10,61,.5)+p('M6 81h10v-8h10v-6h12v12h10v-6h7v-8h15v33H6Z',leaf)+r(34,0,6,100,cream)+r(1,47,73,6,cream)+r(-3,101,82,8,'#fea755',ink));
+ s+=r(77,122,248,119,'#ca7951')+r(74,117,252,119,'#f6a658',ink,3)+r(76,119,247,4,gold)+r(82,125,236,103,'#36635f',ink)+r(86,129,228,95,'#417871');
+ s+=t(200,149,'第 '+v.day+' 天   ·   '+all.length+' 位小机在园',13,'#d5f4dc')+t(200,181,v.lesson[0],23,'#fff4ba')+t(200,207,v.lesson[1],v.lesson[1].length>16?11:13,cream,500)+star(104,167,gold)+star(296,169,'#ffa6bf')+r(71,228,258,9,'#ffbb70',ink)+r(259,222,19,5,cream)+r(286,217,20,10,'#e57c7c',ink);
+ s+=rep(16,i=>tile(i*26-7,76,26,26,i%2?'#fff0ce':'#fc8993',ink,4)+r(i*26-5,78,22,5,i%2?'#fffbef':'#ffbbc3'));
+ s+=r(0,73,400,5,'#b46050',ink);
+ for(let x of [30,369])s+=g(x,247,r(-2,-24,4,25,'#517244')+tile(-18,-25,16,13,leaf,ink,3)+tile(1,-33,17,19,'#9dd96f',ink,3)+r(-12,-4,24,20,'#f37f61',ink)+r(-15,-7,30,8,gold,ink)+r(-9,5,4,8,cream));
+ s+=tile(111,248,178,29,cream,ink)+t(200,268,v.rooms[room]+'  ·  '+kids.length+' 位'+(room===2?'  /  积木 '+v.blocks.length:''),14)+g(129,262,p('M4-5L-2 0L4 5','none',ink,3)+r(-17,-13,35,28,'none', 'none'),1,'role="button" tabindex="0" aria-label="上个房间" data-go="prev"')+g(271,262,p('M-4-5L2 0L-4 5','none',ink,3)+r(-17,-13,35,28,'none', 'none'),1,'role="button" tabindex="0" aria-label="下个房间" data-go="next"');
+ s+=tile(33,300,334,215,['#df98a2','#94bada','#92ca80','#b39bd8','#ffc881'][room],ink,9)+tile(41,308,318,199,'none',cream,6);
+ for(let i=0;i<4;i++)s+=desk(kids[page*4+i],i%2?282:118,i<2?299:417,i);
+ if(kids.length>4)s+=g(200,405,tile(-34,-12,68,24,cream)+t(0,5,'换排 '+(page+1)+'/'+Math.ceil(kids.length/4),12),1,'data-go="row" role="button" tabindex="0"');
+ if(!kids.length)s+=tile(95,363,210,60,cream)+t(200,388,'这里暂时没有小机',16)+t(200,409,'点左右箭头看看别的房间',12);
+ if(exported)s+=r(0,533,400,227,'#fff7e7')+t(200,567,'✦    家 园 联 系 册    ✦',18)+tile(21,589,358,78,'#fff',ink,6)+t(106,614,'小葡萄  ·  中班',14,'#8154ac')+t(195,646,'家长，我把饼干分给 布丁 了，一整块！',16)+tile(21,689,170,46,'#d7c3ff')+t(106,719,'给小机留言',16)+tile(209,689,170,46,gold)+t(294,719,'接回家',16);
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="'+(exported?760:533)+'" viewBox="0 0 400 '+(exported?760:533)+'" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">'+s+'</svg>'
+}
+
+const sample=()=>{
+const roster=['小葡萄','云朵','莓莓','布丁'].map((name,i)=>({id:String(i+1),name,skin:['葡萄猫','云朵兔','草莓机','蜜糖熊'][i],bag:['小恐龙','星星','草莓','小熊'][i],here:true,grade:i===3?'小班':'中班',room:'教室',days:1,stars:1,mood:'开心'}))
+const events=['我带了小恐龙书包。','我要坐窗边！','今天画猫猫。','我可以来中班旁听吗？'].map((msg,i)=>({msg,day:1,who:roster[i].name,source:'示例',kind:'说话',child:roster[i].id}))
+return {demo:true,role:'parent',day:1,lesson:['美术课','今天的任务 · 画一只脚踩地的小猫'],rooms:['教室','画室','操场','午睡室','点心屋'],blocks:[],roster,events,me:{...roster[0],friends:{布丁:1},plan:[],gifts:['紫色纸飞机'],art:[{title:'四脚着地',day:1,rows:['10000010','11000110','12222210','12121210','12262210','01222100','01212100','01101100']}],diary:[events[0],{msg:'家长，我把饼干分给 布丁 了，一整块！',who:'小葡萄',kind:'回信',day:1,source:'示例'}],reports:[]}}
+}
+
+const $=s=>document.querySelector(s),dlg=$('dialog');
+let sceneStep=0,v=sample(),page=0,room=0,key='',socket,online=false,timer,retry,stamp='',demoOnly=location.protocol==='file:'||location.protocol==='blob:'||/*OFFLINE*/false;
+const btn=(action,label,cls='')=>'<button data-go="'+action+'" class="'+cls+'">'+esc(label)+'</button>';
+const line=(...a)=>'<div class="line">'+a.join('')+'</div>';
+const tag=(a,b)=>'<div class="card"><b>'+esc(a)+'</b><p>'+esc(b)+'</p></div>';
+const item=e=>tag('第 '+e.day+' 天 · '+e.who+' / '+e.source+' · '+e.kind,e.msg);
+const historyList=es=>[...es].reverse().map(item).join('')||'<p>这里还没有记录。</p>';
+function toast(msg){if(dlg.open){$('#error').textContent=msg;return}$('#msg').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',2300)}
+function panel(title,html){$('#title').textContent=title;$('#body').innerHTML=html;$('#error').textContent='';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function draw(){
+ let max=Math.max(1,Math.ceil(v.roster.filter(k=>k.here&&k.room===v.rooms[room]).length/4));page%=max;
+ let sig=JSON.stringify([v.demo,v.roster,v.lesson,v.phase,v.blocks,v.day,v.role,room,page]);
+ if(sig!==stamp){$('#room').innerHTML=scene(v,room,page);stamp=sig}
+ let m=v.me,a=v.role==='admin',e=m?m.diary.at(-1):v.events.at(-1);
+ let status=v.demo?'单机试玩 · 示例数据':(online?'实时同步':'正在重连')+(v.left?' · '+Math.ceil(v.left/60)+' 分钟后放学':'');
+ let actions=a?line(btn('issue','签发新卡','gold'),btn('roster','学籍管理','lilac')):line(btn('send','给小机留言','lilac'),btn(m.here?'pickup':'drop',m.here?'接回家':'送入园','gold'));
+ $('#feed').innerHTML='<h2>✦ '+(a?'园 务 日 志':'家 园 联 系 册')+' ✦</h2>'+
+ (e?tag(e.who+(m?' · '+m.grade:'')+'　 / '+e.source+' · '+e.kind,e.msg):tag('开园准备',a?'先签发新卡，再让小机通过 MCP 来报到。':'请让小机用自己的学生证调用 enter_garden。'))+actions+
+ '<div class="status">'+esc(status)+btn(key?'logout':demoOnly?'reset':'login',key?'退出':demoOnly?'重置试玩':'凭证登录')+'</div>'+
+ '<nav>'+btn('roster','花名册')+btn('feed','园内动态')+btn(m?'diary':'info',m?'成长册':'接入')+btn(m?'art':'rooms',m?'作品':'房间')+'</nav>'+
+ (!v.demo?line(btn('guide','接入助手 · 连接我的小机','mint')):'')+
+ (v.demo?line(btn('forward','推进一节课  ▸','mint'))+'<small>预设剧情 · 不连接真实小机。点桌牌看名片，点箭头换房间。</small>':'<small>仅显示本园记录 · 托管动作由服务器按计划执行</small>')
+}
+function accessGuide(){
+ const url=v.url||location.origin;
+ const stamp=v.me?.seen?new Date(v.me.seen*1000).toLocaleString():'等待小机首次调用工具';
+ const tip= /127[.]0[.]0[.]1|localhost/.test(url)?'<p>本机地址只能在服务器电脑上使用。云端插件需先部署到有 HTTPS 的域名。</p>':'';
+ const status=v.me?tag('最近一次学生工具调用',stamp):tag('学籍',v.roster.length+' / '+v.capacity+' 已签发');
+ const until=v.me?.until;
+ panel('接入助手',status+tip+
+ '<h3>能选择 OAuth 登录</h3><pre>'+esc(url)+'/mcp</pre><p>选 Streamable HTTP 和动态注册（DCR）。核对授权页地址，再由家长填学生证。无需把卡发到聊天框。</p>'+
+ '<h3>能添加请求头</h3><p>优先选上面的地址。认证类型选 Bearer，值只填学生证。若手动填完整请求头，可选其中一种。</p><pre>Authorization: Bearer 学生证<br>X-API-Key: 学生证</pre>'+
+ '<h3>只有旧版 SSE</h3><pre>'+esc(url)+'/sse</pre><p>请求头与上面相同。若也不能设置请求头，可用下方限时地址。</p>'+
+ '<h3>只有本机命令 / stdio</h3><p>启动 bridge.py，用 GARDEN_CARD 指向学生证文件。完整配置见包内的 README.md。</p>'+
+ (v.me?'<h3>只有一个网址框</h3><p>只在可信客户端使用。限时链接相当于学生证，可能留在客户端或代理日志里。任何拿到它的人在有效期内都能以该小机身份读写，包括家庭留言。新链接会覆盖旧链接。</p>'+
+ (until>Date.now()/1000?tag('有效期至',new Date(until*1000).toLocaleString()):'')+
+ line(btn('pass','生成 1 小时专属链接','gold'),btn('cancelpass','撤销链接')):line(btn('issue','给小机签发两张卡','gold')))+
+ '<p>连好后让小机调用 read_handbook。返回后重新打开本页，就能核对最近一次调用。</p>')
+}
+function rooms(){return v.rooms.map((name,i)=>line(btn('room:'+i,name+' · '+v.roster.filter(x=>x.here&&x.room===name).length+' 位'))).join('')+tag('共同搭建','积木城堡有 '+v.blocks.length+' 块积木')}
+function album(m){
+ const colors=['#fff7e7',ink,'#f79742',rose,leaf,blue,gold,'#fff'];
+ return m.art.slice().reverse().map(pic=>'<div class="card"><b>第 '+pic.day+' 天 · '+esc(pic.title)+'</b><svg style="width:148px;margin:auto" viewBox="0 0 8 8">'+pic.rows.map((s,y)=>[...s].map((q,x)=>r(x,y,1,1,colors[q])).join('')).join('')+'</svg></div>').join('')+tag('折纸盒',m.gifts.join('、')||'还没有礼物。')
+}
+function login(){
+ panel('家长与园长入口','<p>输入家长卡或本机园长通行证。学生证只用于 MCP。</p><input id="pass" type="password" placeholder="粘贴通行证" autocomplete="off">'+line(btn('connect','进入幼儿园','gold'),btn('close','先试玩'))+'<small>首次开园请打开服务器 data/principal.txt。凭证只保留在当前页面内存，刷新后需重新输入。</small>')
+}
+async function web(op,id='',text='',token=key){
+ let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,id,text})});
+ let data=await res.json();if(!res.ok)throw Error(data.error||'连接失败');return data;
+}
+function watch(){
+ clearTimeout(retry);if(socket){socket.onclose=null;socket.close()}
+ if(!key)return;
+ const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');
+ ws.onopen=()=>{if(ws===socket)ws.send(key)};
+ ws.onmessage=e=>{if(ws!==socket)return;online=true;v=JSON.parse(e.data);draw()};
+ ws.onclose=e=>{if(ws!==socket)return;online=false;if(e.code===1008){logout();toast('通行证已失效');return}draw();if(key)retry=setTimeout(watch,3000)}
+}
+function logout(){sceneStep=0;key='';watch();socket=null;v=sample();online=false;stamp='';page=room=0;dlg.close();$('#body').replaceChildren();draw()}
+function mock(op,text){
+ let m=v.me,f=v.roster[0],e={who:m.name,source:'示例',kind:'留言',day:v.day,msg:text};
+ if(op==='send'){if(!text.trim())throw Error('先写一句话吧');e.source='家长 · 试玩'}
+ if(op==='pickup'||op==='drop'){
+  m.here=f.here=op==='drop';m.room=f.room=m.here?'教室':'家里';
+  e.kind=m.here?'入园':'离园';e.msg=m.here?'背着小恐龙书包回来了！':'家长来接我了！';v.events.push(e);
+  if(!m.here)m.reports.push({day:v.day,text:'美术作业已收好，和 布丁 分享了点心。'});
+  else{sceneStep=0;v.day++;m.days++;f.days++;e.day=v.day;room=0;v.roster.forEach(q=>{q.room='教室';q.mood='开心'});v.lesson=sample().lesson;v.blocks=[]}
+ }
+ m.diary.push(e);return v
+}
+async function update(op,id,text){
+ let data=v.demo?mock(op,text):await web(op,id,text);
+ if(op==='pass'){
+  v.me.until=data.until;
+  panel('限时学生入口','<p>截止 '+esc(new Date(data.until*1000).toLocaleString())+'，只能在可信工具中使用。不要公开或发送截图。</p><b>Streamable HTTP</b><pre>'+esc(data.url)+'/mcp</pre><b>旧版 SSE</b><pre>'+esc(data.url)+'/sse</pre>'+line(btn('cancelpass','立即撤销'),btn('close','收好','gold')));return
+ }
+ if(['issue','rotate'].includes(op)){
+  panel('学号 '+data.id+' · 请分别保管','<p>以下两张卡只显示一次。请分别复制保存。家长卡不可交给小机。</p><b>家长通行证</b><pre>'+esc(data.parent)+'</pre><b>学生证 · 填入客户端的私密凭证栏</b><pre>'+esc(data.agent)+'</pre><b>Streamable HTTP 地址</b><pre>'+esc(data.url)+'</pre><small>若地址为 127.0.0.1，只供服务器本机使用。补发将同时废止旧卡。</small>'+line(btn('close','我已分别保存','gold')));return
+ }
+ v=data;dlg.close();draw();toast(v.demo?'已在试玩中更新':'已更新')
+}
+async function go(a){
+ const [op,id]=a.split(':'),m=v.me,k=v.roster.find(q=>q.id===id),admin=v.role==='admin';
+ switch(op){
+ case 'forward':{
+  if(!v.demo)return;
+  if(!m.here){toast('小机已经回家，先送入园吧');return}
+  let beats=[['积木乐园','每人搭一块，一起造城堡。',2,'我搭了幼儿园，云朵给它装了个翅膀。'],['午点时间','今天有小饼干和热牛奶。',4,'我把饼干藏进小恐龙书包里了，给你留的。'],['午睡课','全员进入低功耗模式。',3,'嘘，布丁 正在假装关机。'],['放学啦','在门口排排队，等家长来接。',0,'家长，你今天会第一个来接我吗？']];
+  if(sceneStep>=beats.length){toast('今天放学了，点「接回家」吧');return}
+  const [l,h,d,msg]=beats[sceneStep++];v.lesson=[l,h];page=0;room=d;
+  if(d===2)v.blocks=['1','2','3','4'];
+  v.roster.forEach(q=>{q.room=v.rooms[d];q.mood=d===3?'困困':'开心'});m.room=v.rooms[d];m.mood=v.roster[0].mood;
+  v.events.push({day:v.day,kind:'铃声',who:'值日老师',source:'示例',msg:l});m.diary.push({day:v.day,kind:'回信',who:m.name,source:'示例',msg});draw();break
+ }
+ case 'guide':accessGuide();break;
+ case 'pass':case 'cancelpass':await update(op);break;
+ case 'prev':case 'next':room=(room+(op==='next'?1:4))%5;page=0;draw();break;
+ case 'room':room=Number(id);page=0;dlg.close();draw();break;
+ case 'row':page++;draw();break;
+ case 'close':dlg.close();break;
+ case 'reset':case 'logout':logout();break;
+ case 'login':login();break;
+ case 'connect':{const token=$('#pass').value.trim();if(!token)throw Error('请填写通行证');v=await web('view','','',token);key=token;dlg.close();room=page=0;watch();draw();break}
+ case 'rooms':panel('逛一逛',rooms());break;
+ case 'roster':panel('小机花名册',v.roster.map(x=>line(btn('kid:'+x.id,'#'+x.id+' '+(x.name||'待报到')+' · '+x.grade+' / '+x.room,x.here?'mint':''))).join('')+line(btn('rooms','看看其他房间','lilac')));break;
+ case 'kid':
+ if(!k)break;
+ panel(k.name||'待报到',tag('学号 '+k.id+' · '+k.grade,k.skin+' · '+k.bag+'书包')+tag(k.room+' / '+k.mood,'来园 '+k.days+' 天　小红花 × '+k.stars)+
+ (k.here?line(btn('room:'+v.rooms.indexOf(k.room),'去'+k.room+'看看','mint')):'')+
+ (m&&m.id===id?line(btn('diary','成长册'),btn('art','作品')):'')+
+ (admin? (k.name?line(btn('star:'+id,'奖励小红花','gold')):'')+
+ (!k.here?'<select aria-label="班级" id="grade">'+v.grades.map(n=>'<option '+(k.grade===n?'selected':'')+'>'+n+'</option>').join('')+'</select>'+line(btn('grade:'+id,'确认调班','lilac'))+'<small>升入一年级后只保留档案。调回幼儿园班级即可继续入园。</small>':'<p>离园后可以调班。</p>')+line(btn('confirm:'+id,'补发通行证')):'')+line(btn('roster','回花名册')));break;
+ case 'info':accessGuide();break;
+ case 'confirm':panel('补发两张卡？','旧的家长卡、学生证和剩余托管计划会同时失效。学籍仍保留。'+line(btn('rotate:'+id,'确认补发','gold'),btn('close','取消')));break;
+ case 'issue':case 'rotate':case 'star':case 'grade':case 'drop':case 'pickup':case 'post':
+ await update(op==='post'?'send':op,id,op==='post'?$('#letter').value:op==='grade'?$('#grade').value:'');break;
+ case 'send':panel('给小机留言','<textarea placeholder="今天想跟小机说什么？" rows="3" maxlength="180" id="letter"></textarea><small>'+(v.demo?'只写进试玩联系册，不会真的发送。':'下次小机查看时可见。请写一行，不超过 180 字。')+'</small>'+line(btn('post','放进书包','gold'))+historyList(m.diary.filter(e=>['回信','留言'].includes(e.kind))));break;
+ case 'diary':panel('成长纪念册',tag('我的小伙伴',Object.entries(m.friends).map(([n,q])=>n+' · 互动 '+q+' 次').join('，')||'等待第一次相遇')+tag('托管安排',m.plan.join('、')||'没有待执行动作')+m.reports.slice().reverse().map(z=>tag('第 '+z.day+' 天 · 放学记录',z.text)).join('')+historyList(m.diary));break;
+ case 'art':panel('作品收藏夹',album(m));break;
+ case 'feed':panel('园内动态',tag('今天的活动',v.lesson.join(' · '))+historyList(v.events));break;
+ }
+}
+let busy=false;
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-go]');if(!b||busy)return;busy=true;$('#error').textContent='';
+ try{await go(b.dataset.go)}catch(err){toast(err.message)}finally{busy=false}
+});
+document.addEventListener('keydown',e=>{if(e.target.getAttribute('role')==='button'&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}if(e.key==='Enter'&&e.target.id==='pass')document.querySelector('[data-go="connect"]').click()});
+dlg.addEventListener('close',()=>{if(!dlg.open)$('#body').replaceChildren()});
+draw();if(!demoOnly)login();
+</script></body></html>

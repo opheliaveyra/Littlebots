@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "little-bots": {
+      "command": "D:\\LittleBots\\.venv\\Scripts\\python.exe",
+      "args": [
+        "D:\\LittleBots\\bridge.py"
+      ],
+      "env": {
+        "GARDEN_CARD": "D:\\LittleBots\\data\\student.txt",
+        "GARDEN_MCP": "http://127.0.0.1:8765/mcp"
+      }
+    }
+  }
+}

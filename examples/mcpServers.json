@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "little-bots": {
+      "url": "https://garden.example.org/mcp",
+      "headers": {"Authorization": "Bearer REPLACE_WITH_STUDENT_CARD"}
+    }
+  }
+}
