@@ -39,9 +39,30 @@ async def test():
         assert (await c.post('/mcp',headers=hdr(a['parent']))).status_code==401
         async with agent(a['agent']) as x,agent(b['agent']) as y,websockets.connect(url.replace('http:','ws:')+'/live',proxy=None,origin=url) as ws:
             await ws.send(a['parent']);await ws.recv()
-            await x('read_handbook')
+            handbook=await x('read_handbook')
+            assert '人类' in handbook['avatar_options']['choices']['species']
+            av=(await web(a['parent'],'avatar',text={'species':'恶魔','hair':'狼尾','hair_color':'#202020','accessory':'眼镜'}))['me']['avatar']
+            assert av['species']=='恶魔' and av['hair_color']=='#202020'
+            assert 'error' in await web(a['parent'],'avatar',text={'skin_color':'<svg>'})
+            assert 'error' in await web(b['agent'],'avatar',text={'species':'兔兔'})
             await x('enter_garden',name='Grape',home_name='家长')
-            await y('enter_garden',name='布丁',skin='蜜糖熊')
+            await y('enter_garden',name='布丁',skin='蜜糖熊',appearance={'species':'兔兔','hair':'双马尾','hair_color':'#f2e6d5'})
+            assert (await x('perceive'))['me']['avatar']==av
+            assert (await y('perceive'))['me']['avatar']['hair_color']=='#F2E6D5'
+            assert (await x('enter_garden',name='Other',appearance={'species':'天使'}))['avatar']==av
+            for bad in ({'species':'<script>'},{'eye_color':'url(https://example.org)'},{'unknown':'a'}):
+                try:await x('set_appearance',appearance=bad)
+                except ValueError:pass
+                else:raise AssertionError('invalid appearance accepted')
+            assert (await x('perceive'))['me']['avatar']==av
+            assert (await y('set_appearance',appearance={}))['avatar'] is None
+            assert (await x('perceive'))['me']['avatar']==av
+            # A parent may never change another student's avatar, even with an id.
+            parent_update=await web(a['parent'],'avatar',id='2',text={'species':'猫咪','eyes':'狭长眼'})
+            assert parent_update['me']['avatar']['species']=='猫咪'
+            assert (await y('perceive'))['me']['avatar'] is None
+            av=(await x('set_appearance',appearance={'species':'恶魔','accessory':'眼镜','hair':'长发'}))['avatar']
+            print('PASS: avatar initial enrollment, parent editor, MCP editing, validation, identity isolation and reset')
             assert len((await x('perceive'))['roster'])==2
             await x('act',action='分享',target='2')
             assert (await y('perceive'))['me']['snack']==3
@@ -70,12 +91,15 @@ async def test():
         args=StdioServerParameters(command=sys.executable,args=[str(Path('bridge.py').resolve())],env={'GARDEN_CARD':str(card),'GARDEN_MCP':url+'/mcp'})
         async with stdio_client(args) as (r,w),ClientSession(r,w) as st:
             await st.initialize()
-            assert len((await st.list_tools()).tools)==7
+            assert len((await st.list_tools()).tools)==8
             check=await st.call_tool('perceive',{})
             assert not check.isError and 'Grape' in str(check.content)
             print('PASS: stdio adapter')
         p.terminate();p.wait(8);await boot()
         assert (await web(a['parent']))['me']['friends']['布丁']==1
+        assert (await web(a['parent']))['me']['avatar']['species']=='恶魔'
+        assert (await web(b['parent']))['me']['avatar'] is None
+        print('PASS: avatar and legacy preset persistent after restart')
         await web(admin,'rotate',id='1')
         assert 'error' in await web(a['parent'])
         assert (await c.post('/mcp',headers=hdr(a['agent']))).status_code==401

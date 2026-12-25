@@ -20,7 +20,7 @@ dialog::backdrop{background:#37254699}dialog h2{text-align:left;padding-right:40
 pre{white-space:pre-wrap;word-break:break-all;font-size:13px;background:#fff;border:1px dashed;padding:9px;user-select:all}
 #msg{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);border-radius:9px;background:#483450;color:white;max-width:90%;width:max-content;padding:10px 18px;z-index:7;pointer-events:none}#msg:empty{display:none}
 .status{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:13px}.status button{min-height:30px;font-size:13px;padding:3px 8px;box-shadow:none}
-.bob{animation:nod 3s steps(2) infinite}.eyes{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+.avatar-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.avatar-grid label{display:grid;gap:3px;font-size:13px}.avatar-grid input[type=color]{padding:3px;height:43px}.bob{animation:nod 3s steps(2) infinite}.eyes{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
 @keyframes blink{0%,93%,97%,100%{scale:1}95%{scale:1 .08}}@keyframes nod{50%{translate:0 -3px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
@@ -49,11 +49,66 @@ function robot(skin,sleep=false){
  g(0,0,eyes,1,'class="eyes"')+p('M-4 27v3h8v-3','none',cream,2)+r(-21,29,6,3,'#ff9fad')+r(15,29,6,3,'#ff9fad')+
  (i===0?star(23,9,gold):i===3?star(-23,9,cream):'');
 }
+const avatarChoices={species:['人类','精灵','猫咪','兔兔','恶魔','天使'],hair:['短发','碎发','长发','双马尾','狼尾'],eyes:['圆眼','狭长眼','下垂眼'],outfit:['背带裤','连衣裙','卫衣'],accessory:['无','眼镜','蝴蝶结','耳饰','耳机'],feature:['无','泪痣','雀斑','小虎牙']};
+const avatarDefaults={species:'人类',hair:'碎发',eyes:'圆眼',outfit:'背带裤',accessory:'无',feature:'无',skin_color:'#FAD9C0',hair_color:'#49306B',eye_color:'#493650',clothes_color:'#B398EB',highlight_color:'#49306B'};
+const avatarLabels={species:'种族',hair:'发型',eyes:'眼型',outfit:'衣服',accessory:'配饰',feature:'细节',skin_color:'肤色',hair_color:'发色',eye_color:'瞳色',clothes_color:'衣服颜色',highlight_color:'挑染颜色'};
+function safeAvatar(raw){
+ const a={...avatarDefaults};
+ for(const [name,opts] of Object.entries(avatarChoices))if(opts.includes(raw?.[name]))a[name]=raw[name];
+ for(const name of Object.keys(a).filter(k=>k.endsWith('_color')))if(/^#[0-9a-f]{6}$/i.test(raw?.[name]||''))a[name]=raw[name];
+ return a;
+}
+function pixelKid(raw,sleep=false){
+ const a=safeAvatar(raw),h=a.hair_color,s=a.skin_color,c=a.clothes_color,e=a.eye_color,hi=a.highlight_color;
+ // A layered, data-only sprite; the same renderer is used in class and the profile.
+ let b='';
+ if(a.species==='天使')b+=p('M-21 40h-8v-7h-10v18h10v10h8zM21 40h8v-7h10v18H29v10h-8z','#fff4db',ink)+r(-10,-11,20,4,gold,ink);
+ if(a.species==='恶魔')b+=p('M20 49h13v-7h5v-7h-7v6h-7v6h-4Z',c,ink);
+ if(['长发','狼尾'].includes(a.hair))b+=tile(-25,4,50,a.hair==='长发'?56:45,h,ink,4);
+ if(a.hair==='双马尾')b+=tile(-31,13,12,35,h,ink)+tile(19,13,12,35,h,ink)+r(-30,16,11,4,c)+r(19,16,11,4,c);
+ // Shoes, body and sleeves
+ b+=tile(-15,57,13,9,ink,ink,2)+tile(2,57,13,9,ink,ink,2);
+ if(a.outfit==='连衣裙')b+=p('M-13 39H13L23 61H-23Z',c,ink)+r(-12,42,24,3,'#fff4db');
+ else b+=tile(-18,39,36,22,c,ink,3)+r(-14,52,28,2,hi);
+ b+=tile(-25,41,10,14,c,ink,2)+tile(15,41,10,14,c,ink,2)+r(-23,51,6,6,s,ink,1)+r(17,51,6,6,s,ink,1);
+ if(a.outfit==='背带裤')b+=r(-11,40,5,13,cream)+r(6,40,5,13,cream)+r(-10,50,20,8,c,ink,1)+r(-8,51,3,3,gold)+r(5,51,3,3,gold);
+ if(a.outfit==='卫衣')b+=p('M-9 40l9 7 9-7','none',cream,2)+r(-8,51,16,5,cream);
+ // Species details behind the face
+ if(a.species==='猫咪')b+=p('M-23 9V-8L-8 2V10ZM23 9V-8L8 2V10Z',h,ink)+p('M-20 3V-3L-12 3ZM20 3V-3L12 3Z',rose);
+ if(a.species==='兔兔')b+=tile(-19,-22,12,31,h,ink)+tile(7,-22,12,31,h,ink)+r(-15,-17,4,20,rose)+r(11,-17,4,20,rose);
+ if(a.species==='恶魔')b+=p('M-18 4l-5-12 12 6v6zM18 4l5-12-12 6v6z','#774f87',ink);
+ if(a.species==='精灵')b+=p('M-20 17l-13-7 7 17 8 1ZM20 17l13-7-7 17-8 1Z',s,ink);
+ // Face and hair
+ b+=tile(-22,1,44,39,s,ink,4)+tile(-24,-1,48,15,h,ink,4);
+ const bangs={短发:'M-22 8H22V15H13V11H-20Z',碎发:'M-22 7H22V15H15V11H9V19H4V12H-3V16H-10V10H-22Z',长发:'M-22 8H22V14H7V9H2V14H-22Z',双马尾:'M-22 8H22V16H15V10H5V14H-4V10H-15V16H-22Z',狼尾:'M-22 6H22V15H16V10H8V17H0V12H-9V16H-22Z'};
+ b+=p(bangs[a.hair],h)+r(10,3,4,7,hi)+r(-19,3,13,2,hi);
+ const ew=a.eyes==='狭长眼'?8:6,eh=a.eyes==='狭长眼'?4:8;
+ b+=sleep?p('M-15 24h8M7 24h8','none',ink,2):rep(2,i=>g(i?8:-14,20,r(0,0,ew,eh,e)+r(0,0,2,2,'white')+(a.eyes==='下垂眼'?r(i?6:-2,6,2,2,e):'')));
+ b+=r(-18,29,6,3,'#F39AA3')+r(12,29,6,3,'#F39AA3')+p('M-3 29v3h6v-3','none',ink,1.5);
+ if(a.feature==='泪痣')b+=r(-11,29,2,2,ink);
+ if(a.feature==='雀斑')b+=rep(3,i=>r(-17+i*3,28+i%2,1,1,ink)+r(10+i*3,28+i%2,1,1,ink));
+ if(a.feature==='小虎牙')b+=p('M2 30h3l-2 3Z','white');
+ if(a.accessory==='眼镜')b+=r(-17,18,15,13,'none',ink,1.5)+r(2,18,15,13,'none',ink,1.5)+r(-2,22,4,2,ink);
+ if(a.accessory==='蝴蝶结')b+=p('M13 0l10-5v12l-10-5-8 5V-5Z',rose,ink)+r(11,-1,5,5,gold);
+ if(a.accessory==='耳饰')b+=r(-24,29,4,7,gold,ink,1);
+ if(a.accessory==='耳机')b+=p('M-24 17V1h7v-4h34v4h7v16','none',ink,3)+tile(-28,14,7,14,c,ink,2)+tile(21,14,7,14,c,ink,2);
+ return b;
+}
+function kidSprite(k){return k.avatar?pixelKid(k.avatar,k.room==='午睡室'):robot(k.skin,k.room==='午睡室')}
+function avatarPreview(a){return '<svg style="width:132px;margin:0 auto" viewBox="-44 -25 88 99" aria-label="像素形象预览">'+pixelKid(a)+'</svg>'}
+function avatarEditor(){
+ const a=safeAvatar(v.me.avatar);
+ panel('我的小机关照簿 · 捏脸','<div id="avatarPreview" class="card">'+avatarPreview(a)+'</div><p>自家小机可以用 MCP 自己选择，也可以由家长设计。保留原学籍与书包。</p>'+
+ '<div class="avatar-grid">'+Object.entries(avatarLabels).map(([k,label])=>'<label>'+label+(avatarChoices[k]?'<select data-avatar="'+k+'">'+avatarChoices[k].map(x=>'<option '+(a[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select>':'<input type="color" data-avatar="'+k+'" value="'+a[k]+'">')+'</label>').join('')+'</div>'+line(btn('avatar-save','保存形象','gold'),btn('avatar-reset','恢复机器人'))+'<small>像素角色由本地绘制，不用额外请求模型。</small>');
+}
+function avatarDraft(){return Object.fromEntries([...document.querySelectorAll('[data-avatar]')].map(el=>[el.dataset.avatar,el.value]))}
+document.addEventListener('input',e=>{if(e.target.matches('[data-avatar]')&&$('#avatarPreview'))$('#avatarPreview').innerHTML=avatarPreview(avatarDraft())});
+
 function desk(k,x,y,idx){
  let b=tile(-62,81,124,14,'#cb7751','none')+rep(2,i=>r(i?43:-53,66,10,25,wood,ink))+r(-50,66,100,19,'#dd8a51',ink)+r(-60,54,120,13,'#f29558',ink)+r(-58,55,116,5,'#ffd280')+r(-56,61,112,2,'#ffe2a1');
  if(k){
   let name=k.name; if([...name].length>8)name=[...name].slice(0,7).join('')+'…';
-  b=g(0,0,robot(k.skin,k.room==='午睡室'),1,'class="bob" style="animation-delay:-'+idx*.8+'s"')+b+
+  b=g(0,0,kidSprite(k),1,'class="bob" style="animation-delay:-'+idx*.8+'s"')+b+
   tile(-40,68,80,22,cream,ink,3)+t(0,84,name,name.length>5?11:14)+rep(2,i=>tile(i?14:-27,49,13,10,'#fff1dc',ink,3))+
   (k.stars?star(49,76,gold):'')+(k.room==='午睡室'?t(40,2,'Z z',15):'');
   if(k.room==='画室')b+=g(39,44,r(-2,-8,5,20,gold,ink)+r(-2,-10,5,5,rose,ink),1,'style="rotate:0deg"');
@@ -110,7 +165,7 @@ function draw(){
  (e?tag(e.who+(m?' · '+m.grade:'')+'　 / '+e.source+' · '+e.kind,e.msg):tag('开园准备',a?'先签发新卡，再让小机通过 MCP 来报到。':'请让小机用自己的学生证调用 enter_garden。'))+actions+
  '<div class="status">'+esc(status)+btn(key?'logout':demoOnly?'reset':'login',key?'退出':demoOnly?'重置试玩':'凭证登录')+'</div>'+
  '<nav>'+btn('roster','花名册')+btn('feed','园内动态')+btn(m?'diary':'info',m?'成长册':'接入')+btn(m?'art':'rooms',m?'作品':'房间')+'</nav>'+
- (!v.demo?line(btn('guide','接入助手 · 连接我的小机','mint')):'')+
+ (m?line(btn('avatar','给小机捏脸','lilac')):'')+(!v.demo?line(btn('guide','接入助手 · 连接我的小机','mint')):'')+
  (v.demo?line(btn('forward','推进一节课  ▸','mint'))+'<small>预设剧情 · 不连接真实小机。点桌牌看名片，点箭头换房间。</small>':'<small>仅显示本园记录 · 托管动作由服务器按计划执行</small>')
 }
 function accessGuide(){
@@ -152,6 +207,7 @@ function watch(){
 function logout(){sceneStep=0;key='';watch();socket=null;v=sample();online=false;stamp='';page=room=0;dlg.close();$('#body').replaceChildren();draw()}
 function mock(op,text){
  let m=v.me,f=v.roster[0],e={who:m.name,source:'示例',kind:'留言',day:v.day,msg:text};
+ if(op==='avatar'){m.avatar=f.avatar=Object.keys(text).length?safeAvatar(text):null;return v}
  if(op==='send'){if(!text.trim())throw Error('先写一句话吧');e.source='家长 · 试玩'}
  if(op==='pickup'||op==='drop'){
   m.here=f.here=op==='drop';m.room=f.room=m.here?'教室':'家里';
@@ -185,6 +241,9 @@ async function go(a){
   v.roster.forEach(q=>{q.room=v.rooms[d];q.mood=d===3?'困困':'开心'});m.room=v.rooms[d];m.mood=v.roster[0].mood;
   v.events.push({day:v.day,kind:'铃声',who:'值日老师',source:'示例',msg:l});m.diary.push({day:v.day,kind:'回信',who:m.name,source:'示例',msg});draw();break
  }
+ case 'avatar':if(m)avatarEditor();break;
+ case 'avatar-save':if(m)await update('avatar','',avatarDraft());break;
+ case 'avatar-reset':if(m)await update('avatar','',{});break;
  case 'guide':accessGuide();break;
  case 'pass':case 'cancelpass':await update(op);break;
  case 'prev':case 'next':room=(room+(op==='next'?1:4))%5;page=0;draw();break;
@@ -198,9 +257,9 @@ async function go(a){
  case 'roster':panel('小机花名册',v.roster.map(x=>line(btn('kid:'+x.id,'#'+x.id+' '+(x.name||'待报到')+' · '+x.grade+' / '+x.room,x.here?'mint':''))).join('')+line(btn('rooms','看看其他房间','lilac')));break;
  case 'kid':
  if(!k)break;
- panel(k.name||'待报到',tag('学号 '+k.id+' · '+k.grade,k.skin+' · '+k.bag+'书包')+tag(k.room+' / '+k.mood,'来园 '+k.days+' 天　小红花 × '+k.stars)+
+ panel(k.name||'待报到',(k.avatar?avatarPreview(k.avatar):'')+tag('学号 '+k.id+' · '+k.grade,(k.avatar?k.avatar.species+' · '+k.avatar.hair:k.skin)+' · '+k.bag+'书包')+tag(k.room+' / '+k.mood,'来园 '+k.days+' 天　小红花 × '+k.stars)+
  (k.here?line(btn('room:'+v.rooms.indexOf(k.room),'去'+k.room+'看看','mint')):'')+
- (m&&m.id===id?line(btn('diary','成长册'),btn('art','作品')):'')+
+ (m&&m.id===id?line(btn('diary','成长册'),btn('art','作品'),btn('avatar','捏脸')):'')+
  (admin? (k.name?line(btn('star:'+id,'奖励小红花','gold')):'')+
  (!k.here?'<select aria-label="班级" id="grade">'+v.grades.map(n=>'<option '+(k.grade===n?'selected':'')+'>'+n+'</option>').join('')+'</select>'+line(btn('grade:'+id,'确认调班','lilac'))+'<small>升入一年级后只保留档案。调回幼儿园班级即可继续入园。</small>':'<p>离园后可以调班。</p>')+line(btn('confirm:'+id,'补发通行证')):'')+line(btn('roster','回花名册')));break;
  case 'info':accessGuide();break;
