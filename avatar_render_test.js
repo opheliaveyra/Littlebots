@@ -61,4 +61,15 @@ if(process.env.OUTFIT_SVG){
  }).join('');
  fs.writeFileSync(process.env.OUTFIT_SVG,'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="816" viewBox="0 0 360 272"><rect width="360" height="272" fill="#fff8ed"/>'+cells+'</svg>');
 }
+const stepSet=[0,1,2,3].map(frame=>t.pixelKid(defaults,false,frame));
+assert.equal(stepSet[0],stepSet[2]);
+assert.notEqual(stepSet[0],stepSet[1]);
+assert.notEqual(stepSet[1],stepSet[3]);
+assert(t.avatarPreview(defaults).includes('repeatCount="indefinite"'));
+if(process.env.WALK_SVG){
+ const colors=['#874323','#46306D','#4476B9','#D08A28','#C76449','#7544AA'];
+ const a={...defaults,species:'人类',hair:'碎发',outfit:'背带裤',accessory:'无',clothes_color:'#7487AB',eye_color:'#27806A',skin_color:'#FFD8C2'};
+ const samples=colors.map((hair_color,i)=>[0,1,2,3].map((frame,j)=>'<g transform="translate('+(45+78*(j+4*(i%2)))+' '+(26+Math.floor(i/2)*101)+') scale(1.06)">'+t.pixelKid({...a,hair_color,highlight_color:hair_color,eye_color:['#29744C','#4077A6','#308B78'][i%3]},false,frame)+'</g>').join('')).join('');
+ fs.writeFileSync(process.env.WALK_SVG,'<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="606" viewBox="0 0 624 303"><rect width="624" height="303" fill="#f4eee8"/>'+samples+'</svg>');
+}
 console.log('PASS: all option variants, safe colors, real editor arrow/color controls, legacy skin fallback, custom roster render');

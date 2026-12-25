@@ -58,17 +58,15 @@ function safeAvatar(raw){
  for(const name of Object.keys(a).filter(k=>k.endsWith('_color')))if(/^#[0-9a-f]{6}$/i.test(raw?.[name]||''))a[name]=raw[name];
  return a;
 }
-// Original 32×40 pixel artwork. Each item is an aligned data-only paper-doll layer.
-// Render order: rear species pieces, rear hair, shoes/body/outfit, face, front hair, features and accessories.
-// Original 20×32 farm-life inspired paper doll: visible pixel clusters, strong color contrast,
-// larger eyes, longer silhouette, separately replaceable outfits and headwear.
-function pixelKid(raw,sleep=false){
+// Original 20×32 paper-doll layers: chunky asymmetric hair, compact body,
+// palette shading, replaceable outfit/accessory and four front-facing walk preview frames.
+function pixelKid(raw,sleep=false,frame=0){
  const a=safeAvatar(raw),W=20,H=32,grid=Array.from({length:H},()=>Array(W).fill(null));
  const mix=(hex,target,n)=>'#'+[1,3,5].map((i,j)=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-n)+target[j]*n).toString(16).padStart(2,'0')).join('');
- const deep=x=>mix(x,[20,12,26],.63),mid=x=>mix(x,[48,23,44],.32),lite=x=>mix(x,[255,240,221],.35);
+ const deep=x=>mix(x,[31,12,39],.57),mid=x=>mix(x,[55,25,62],.28),lite=x=>mix(x,[255,225,201],.45);
  const hair=a.hair_color,skin=a.skin_color,cl=a.clothes_color,eye=a.eye_color,hi=a.highlight_color;
- const hp={o:deep(hair),h:hair,d:mid(hair),l:lite(hair),x:hi},sp={o:'#874b53',s:skin,d:mix(skin,[184,86,96],.45),p:'#e99591',l:lite(skin)};
- const cp={o:deep(cl),c:cl,d:mid(cl),l:lite(cl),w:'#f0e7e5',g:'#f7d366',n:'#afa5b1',s:skin,p:sp.p,t:'#65414a'};
+ const hp={o:deep(hair),h:hair,d:mid(hair),l:lite(hair),x:hi,y:hi},sp={o:'#874b53',s:skin,d:mix(skin,[184,86,96],.45),p:'#e99591',l:lite(skin)};
+ const cp={o:deep(cl),c:cl,d:mid(cl),l:lite(cl),w:'#f0e7e5',g:'#f7d366',n:'#afa5b1',s:skin,p:sp.p,t:'#65414a',b:'#312c36',k:'#5d5367'};
  function px(x,y,c){if(c&&x>=0&&x<W&&y>=0&&y<H)grid[y][x]=c}
  function rows(x,y,art,pal){art.forEach((s,j)=>[...s].forEach((c,i)=>px(x+i,y+j,pal[c])))}
  function mirror(x,y,art,pal){rows(x,y,art,pal);art.forEach((s,j)=>[...s].forEach((c,i)=>px(W-1-x-i,y+j,pal[c])))}
@@ -85,9 +83,15 @@ function pixelKid(raw,sleep=false){
  else if(a.hair==='双马尾'){
    mirror(1,7,['.ooo','ohlo','ohdo','ohdo','ohdo','oloo','ohdo','ohdo','oloo','ohdo','oloo','ohdo','.oho','.ooo'],hp);
  }else if(a.hair==='狼尾')rows(3,4,long.slice(0,14).map(s=>s.slice(1,-1)),hp);
- else rows(3,4,long.slice(0,a.hair==='短发'?10:12).map(s=>s.slice(1,-1)),hp);
+ else rows(2,4,[
+   '....oooooooo....','..oohhhhhhhhoo..','.ohhhhhhhhhhhdo.','ohhhhhhhhhhhhhdo','ohhhhhhhhhhhhhdo',
+   'oohhhhhhhhhhhhdo','oohhhhhhhhhhddoo','.oodhhhhhhddooo.','..oo......ooo...'
+ ],hp);
  // Legs and shoes. Front view uses 2-pixel leg highlights, 1-pixel shadow.
- rows(6,24,['.os..so.','oss..sso','oss..sso','ods..sdo','ods..sdo','ott..tto','otttttto','.oooooo.'],{...sp,t:'#5e3540'});
+ const step = frame%2!==0&&!sleep;
+ const leg=step?['.od.','odd.','ott.','.oo.']:['.os.','oss.','ott.','.oo.'];
+ if(step){rows(frame===1?5:11,23,leg,{...sp,t:'#6c405a'});rows(frame===1?10:6,25,['.od.','ott.','.oo.'],{...sp,t:'#6c405a'});}
+ else mirror(6,24,leg,{...sp,t:'#6c405a'});
  // Sleeves, arms and base outfit. Each outfit can use two colors + shadow.
  rows(4,15,[
  '....osso....','...occco....','..occccco...','.olccccddo..',
@@ -99,7 +103,7 @@ function pixelKid(raw,sleep=false){
    '...ooo...','..olwco..','..ocwco..','..ocwco..','..occco..','.olccccdo','olccccddo','odddddddo','ooooooooo'
   ],
   '背带裤':[
-   '..owwo...','.owwwwo..','owcwwcwo.','owcwwcwo.','ocgccgco.','olccccdo.','olccccdo.','odcoocdo.','oooooooo.'
+   '..obbo...','.obbbbo..','owbbbwbo.','owbbbwbo.','olgcgllo.','ollllllo.','olwnwllo.','odloolco.','oooooooo.'
   ],
   '卫衣':[
    '..owwo...','.ocwwco..','occccccdo','olccccddo','olccccddo','occccccdo','ocldldcdo','odddddddo','ooooooooo'
@@ -117,39 +121,41 @@ function pixelKid(raw,sleep=false){
  rows(6,16,outf[a.outfit]||outf['卫衣'],cp);
  // Neck and face. Eyes are drawn on a separate shared layer.
  rows(8,14,['.dd.','.ss.','.ss.'],sp);
- rows(5,6,[
-  '..oooooo..','.ollllllo.','osssssssso','osssssssso','osssssssso','osssssssso','osssssssso','osssssssso',
-  '.ssssssss.','..dddddd..'
+ rows(4,7,[
+  '...oooooo...','..ollllllo..','.ollllllllo.','osssssssssso','osssssssssso',
+  'pssssssssssp','dssssssssssd','.ssssssssss.','..dssssssd..','....dddd....'
  ],sp);
- if(a.species==='精灵')mirror(2,10,['oo..','.sso','..do','...o'],sp);
- // Hair has true chunky asymmetric bangs, no rounded icon faces.
+ if(a.species==='精灵')mirror(1,11,['oo...','.ssoo','..doo','...o.'],sp);
  const bangs={
-  '短发':['...ooooooo...','..ohhllhhho..','.ohhllhhhddo.','ohhhhhhhhhddo','ohhhhhhhhhddo','ohhhooohhdddo','ohho...ohdddo','odo.....odd.o'],
-  '碎发':['...ooooooo...','..ohhllhhho..','.ohhllhhhddo.','ohhhhhhhhhddo','ohhhhhxhhhddo','ohhhooohhdddo','ohho.oh.ohddo','odo..o...odd.','oo......o....'],
-  '长发':['...ooooooo...','..ohhllhhho..','.ohhllhhllho.','ohhhllhhllhdo','ohhhhhhhllhdo','ohhhooohhhddo','ohho...ohdddo','odo.....odd.o','oo......o....'],
-  '双马尾':['...ooooooo...','..ohhllhhho..','.ohhllhhhddo.','ohhhhllhhhddo','ohhhhhhhhhddo','ohhoooohhdddo','ohho..o.ohddo','odo......oddo'],
-  '狼尾':['..oooooo.oo..','.ohhllhhohho.','ohhllhhhhhhdo','ohhhhhhhxhddo','ohhhhhhxhhddo','ohhhooohhdddo','ohho.oh.oddo','odo..o...oddo','oo........o..']
+  '短发':['....ooooooooo...','..oohhllhhhhoo..','.ohhlllhhhhhddo.','ohhhhhhhhhhhhhdo','ohhhhhhhhhhhhhdo','ohhhdhhhdhhhdddo','ohhdoohh.ohdddoo','.odo..oo..oddoo.','..o..........o..'],
+  '碎发':['....oooooooo....','..oohhhlhhhhooo.','.ohhllhlhhhhhdo.','ohhhhllhllhhhddo','ohhhhhlllhhhhddo','ohhhhhhhhhhdhddo','oohhdohhhhh.ohdo','.oddo..ohho..odo','..o.....oo...o..'],
+  '长发':['....oooooooo....','..oohhhhlhhhoo..','.ohhllhhhhlllhdo','ohhhlhhhhhllhhdo','ohhhhhhhhhhhhddo','ohhhhddhhhhhhddo','ohhhdo.ohhhhdddo','ohhdo...ohhdddoo','odo......oddhdoo','oo.........oohoo'],
+  '双马尾':['....oooooooo....','..oohhllhhhhoo..','.ohhlllhhhhhhddo','ohhhhlhhhhhhhhdo','ohhhhhllhhhhhhdo','ohhhhhdhhhhhdddo','ohhddo.ohh.ohddo','.odo....oo..odo.','..o..........o..'],
+  '狼尾':['...oooooooo..o.','..ohhllhhhhoohho','.ohhlllhhhhhhhdo','ohhhhlhhhhhxhhdo','ohhhhhllhhhxhddo','ohhhdhhhhhhdhddo','ohhdo.ohhhoohddo','.odo..ohoo...odo','..o....o......oo']
  };
- rows(3,3,bangs[a.hair],hp);
+ rows(2,3,bangs[a.hair],hp);
  // Species head details stay in the headwear region.
  if(a.species==='猫咪')mirror(3,1,['oo...','oho..','ohpo.','ohhho','ooooo'],{...hp,p:'#d797b5'});
  if(a.species==='兔兔')mirror(5,0,['oo.','oho','opo','opo','opo','oho','ooo'],{...hp,p:'#e6a0bf'});
  if(a.species==='恶魔')mirror(3,2,['o...','odo.','.odo','.ooo'],{o:'#592a48',d:'#ae698a'});
  if(a.species==='天使')rows(6,0,['.oooooo.','oggggggo','.oooooo.'],{o:'#a88446',g:'#ffe0a1'});
  // Face details: 2×3 iris columns, light sclera, black lashes. Every eye choice stays pixel aligned.
- const ep={o:'#211823',w:'#fff6e9',i:eye,d:mid(eye),l:lite(eye)};
- if(sleep)mirror(6,11,['ooo','.o.'],ep);
+ const ep={o:deep(eye),w:'#fff5ee',i:eye,d:mid(eye),l:lite(eye)};
+ if(sleep)mirror(6,12,['ooo'],ep);
  else {
-   const eyes={圆眼:['ooo','wid','wil','ww.'],狭长眼:['ooo','wid','wwi'],下垂眼:['ooo','wid','wii','wwo']};
-   mirror(6,10,eyes[a.eyes],ep);
+   const eyes={圆眼:['.oo','wiw','wil'],狭长眼:['ooo','wiw'],下垂眼:['.oo','wiw','wii']};
+   mirror(6,11,eyes[a.eyes],ep);
  }
- mirror(5,13,['p.'],sp);
+ mirror(4,13,['pp'],sp);
  if(a.feature==='泪痣')px(7,13,'#85545e');
  if(a.feature==='雀斑'){px(6,13,'#85545e');px(8,14,'#85545e');px(11,14,'#85545e');px(13,13,'#85545e')}
  if(a.feature==='小虎牙')px(10,14,'#fff7e8');
  // Front locks go over clothing but don't cover face/eyes.
  if(a.hair==='长发')mirror(2,9,['.ohd','.ohd','.od.','ohdo','olho','ohdo','.od.','ohdo','olho','ohdo','.od.','ohdo','olho','ohdo','oloo','.oo.'],hp);
- mirror(4,21,['ss','sp','oo'],{s:skin,p:sp.p,o:deep(cl)});
+ if(step){
+   rows(frame===1?3:14,20,['os','sp','oo'],{s:skin,p:sp.p,o:deep(cl)});
+   rows(frame===1?14:3,22,['so','ps','oo'],{s:skin,p:sp.p,o:deep(cl)});
+ }else mirror(4,21,['ss','sp','oo'],{s:skin,p:sp.p,o:deep(cl)});
  if(a.hair==='双马尾')mirror(2,7,['ooo','ogo','ooo'],{o:deep(cl),g:lite(cl)});
  // Accessories, including larger bows and hats; rest of silhouette remains unchanged.
  if(a.accessory==='眼镜'){
@@ -162,15 +168,15 @@ function pixelKid(raw,sleep=false){
  if(a.accessory==='耳机')mirror(2,7,['.ooo','odd.','ocl.','ocl.','odd.','.oo.'],{o:'#382a3b',d:'#806b9c',c:cl,l:lite(cl)});
  let paths={};
  for(let y=0;y<H;y++)for(let x=0;x<W;){const c=grid[y][x];let end=x+1;while(end<W&&grid[y][end]===c)end++;if(c)paths[c]=(paths[c]||'')+'M'+x+' '+y+'h'+(end-x)+'v1h-'+(end-x)+'z';x=end}
- return '<g transform="translate(-25 -15) scale(2.5)" shape-rendering="crispEdges">'+Object.keys(paths).map(c=>'<path fill="'+c+'" d="'+paths[c]+'"/>').join('')+'</g>';
+ return '<g transform="translate(-25 '+(step?-17.5:-15)+') scale(2.5)" shape-rendering="crispEdges">'+Object.keys(paths).map(c=>'<path fill="'+c+'" d="'+paths[c]+'"/>').join('')+'</g>';
 }
 
 function kidSprite(k){return k.avatar?pixelKid(k.avatar,k.room==='午睡室'):robot(k.skin,k.room==='午睡室')}
-function avatarPreview(a){return '<svg style="width:132px;margin:0 auto" viewBox="-44 -25 88 99" aria-label="像素形象预览">'+pixelKid(a)+'</svg>'}
+function avatarPreview(a){return '<svg style="width:132px;margin:0 auto" viewBox="-44 -25 88 99" aria-label="像素形象步态预览">'+[0,1,2,3].map((frame)=>'<g visibility="'+(frame===0?'visible':'hidden')+'">'+pixelKid(a,false,frame)+'<animate attributeName="visibility" values="'+[0,1,2,3].map(n=>n===frame?'visible':'hidden').join(';')+';'+(frame===0?'visible':'hidden')+'" keyTimes="0;0.25;0.5;0.75;1" calcMode="discrete" dur="0.95s" repeatCount="indefinite"/></g>').join('')+'</svg>'}
 function avatarEditor(){
  const a=safeAvatar(v.me.avatar);
  const swatches={skin_color:['#FAD9C0','#F2C49F','#D99D79','#B97858','#925D4A'],hair_color:['#302732','#6E4C46','#A98264','#D9C0A0','#ECE1D8','#77639B'],eye_color:['#493650','#735047','#486A81','#437B65','#8C659B'],clothes_color:['#49306B','#B398EB','#C48DA3','#79AD95','#D8B66E','#7CA8CB'],highlight_color:['#49306B','#B7A6DF','#D98BA5','#E7C688','#F4E6D3']};
- panel('小机捏脸室','<div class="avatar-stage"><div id="avatarPreview">'+avatarPreview(a)+'</div><small>幼崽 · 正面预览</small></div><p>换发型、挑衣服、选颜色，给自家小机设计一张独一无二的脸。</p>'+
+ panel('小机捏脸室','<div class="avatar-stage"><div id="avatarPreview">'+avatarPreview(a)+'</div><small>幼崽 · 步态预览</small></div><p>换发型、挑衣服、选颜色，给自家小机设计一张独一无二的脸。</p>'+
  '<div class="avatar-grid">'+Object.entries(avatarLabels).map(([k,label])=>'<div class="avatar-field"><span>'+label+'</span>'+(avatarChoices[k]?'<div class="avatar-choice"><button type="button" aria-label="上一个'+label+'" data-avatar-cycle="'+k+':-1">‹</button><select data-avatar="'+k+'" aria-label="'+label+'">'+avatarChoices[k].map(x=>'<option '+(a[k]===x?'selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" aria-label="下一个'+label+'" data-avatar-cycle="'+k+':1">›</button></div>':'<input type="color" data-avatar="'+k+'" aria-label="'+label+'" value="'+a[k]+'"><div class="avatar-swatches">'+swatches[k].map(c=>'<button type="button" title="'+c+'" aria-label="'+label+' '+c+'" data-avatar-color="'+k+':'+c+'" style="background:'+c+'"></button>').join('')+'</div>')+'</div>').join('')+'</div>'+line(btn('avatar-save','保存形象','gold'),btn('avatar-reset','恢复机器人'))+'<small>小机也可用 MCP 自己换装；学籍、成长记录与书包不变。</small>');
 }
 function avatarDraft(){return Object.fromEntries([...document.querySelectorAll('[data-avatar]')].map(el=>[el.dataset.avatar,el.value]))}

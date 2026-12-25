@@ -120,3 +120,9 @@ test.py 使用临时目录和随机端口启动两个 MCP 测试客户端以及�
 ![同一角色的六套可更换衣服和头饰](docs/outfit-preview.svg)
 
 参考园长给出的粗像素、高对比、较修长小人比例。原作未被切图或引入项目；这个版本用独立原创栅格实现，共用同一组锚点。新增制服、背带裙、针织衫、贝雷帽和发卡；既有角色字段与旧证件继续有效。所有配色、发型、种族、服装都使用真实渲染器生成。可运行 `AVATAR_SVG=docs/avatar-preview.svg OUTFIT_SVG=docs/outfit-preview.svg node avatar_render_test.js` 重现两张预览。
+
+### 美术试作：正面四帧步态
+
+![正面四帧步态与不同发色](docs/walk-preview.svg)
+
+进一步调整发丝轮廓、发色高光、短身比例和眼睛，捏脸预览使用站立、左步、站立、右步四帧循环。衣服、发型、颜色继续由同一渲染器合成。教室仍用静态正面形象，方向动画与场景移动尚未接入。可运行 `WALK_SVG=docs/walk-preview.svg node avatar_render_test.js` 重现上图。
