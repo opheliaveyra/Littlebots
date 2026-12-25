@@ -49,7 +49,7 @@ function robot(skin,sleep=false){
  g(0,0,eyes,1,'class="eyes"')+p('M-4 27v3h8v-3','none',cream,2)+r(-21,29,6,3,'#ff9fad')+r(15,29,6,3,'#ff9fad')+
  (i===0?star(23,9,gold):i===3?star(-23,9,cream):'');
 }
-const avatarChoices={species:['人类','精灵','猫咪','兔兔','恶魔','天使'],hair:['短发','碎发','长发','双马尾','狼尾'],eyes:['圆眼','狭长眼','下垂眼'],outfit:['背带裤','连衣裙','卫衣'],accessory:['无','眼镜','蝴蝶结','耳饰','耳机'],feature:['无','泪痣','雀斑','小虎牙']};
+const avatarChoices={species:['人类','精灵','猫咪','兔兔','恶魔','天使'],hair:['短发','碎发','长发','双马尾','狼尾'],eyes:['圆眼','狭长眼','下垂眼'],outfit:['背带裤','连衣裙','卫衣','制服','背带裙','针织衫'],accessory:['无','眼镜','蝴蝶结','耳饰','耳机','贝雷帽','发卡'],feature:['无','泪痣','雀斑','小虎牙']};
 const avatarDefaults={species:'人类',hair:'碎发',eyes:'圆眼',outfit:'背带裤',accessory:'无',feature:'无',skin_color:'#FAD9C0',hair_color:'#49306B',eye_color:'#493650',clothes_color:'#B398EB',highlight_color:'#49306B'};
 const avatarLabels={species:'种族',hair:'发型',eyes:'眼型',outfit:'衣服',accessory:'配饰',feature:'细节',skin_color:'肤色',hair_color:'发色',eye_color:'瞳色',clothes_color:'衣服颜色',highlight_color:'挑染颜色'};
 function safeAvatar(raw){
@@ -60,121 +60,109 @@ function safeAvatar(raw){
 }
 // Original 32×40 pixel artwork. Each item is an aligned data-only paper-doll layer.
 // Render order: rear species pieces, rear hair, shoes/body/outfit, face, front hair, features and accessories.
+// Original 20×32 farm-life inspired paper doll: visible pixel clusters, strong color contrast,
+// larger eyes, longer silhouette, separately replaceable outfits and headwear.
 function pixelKid(raw,sleep=false){
- const a=safeAvatar(raw),w=32,h=40,grid=Array.from({length:h},()=>Array(w).fill(null));
+ const a=safeAvatar(raw),W=20,H=32,grid=Array.from({length:H},()=>Array(W).fill(null));
  const mix=(hex,target,n)=>'#'+[1,3,5].map((i,j)=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-n)+target[j]*n).toString(16).padStart(2,'0')).join('');
- const dark=x=>mix(x,[47,32,63],.55),shade=x=>mix(x,[73,48,78],.22),light=x=>mix(x,[255,245,223],.32);
- const hair=a.hair_color,skin=a.skin_color,cloth=a.clothes_color,eye=a.eye_color,hi=a.highlight_color;
- const hairInk=dark(hair),skinInk=mix(skin,[94,60,71],.65),bodyInk=dark(cloth);
- const hairPal={o:hairInk,h:hair,d:shade(hair),l:light(hair),x:hi};
- const skinPal={o:skinInk,s:skin,d:shade(skin),l:light(skin),p:'#e99b9b'};
- const clothPal={o:bodyInk,c:cloth,d:shade(cloth),l:light(cloth),w:'#fff0de',q:'#d4b5a8',g:'#efd09a',b:'#6a596d',s:skin,p:'#e99b9b'};
- function px(x,y,c){if(x>=0&&x<w&&y>=0&&y<h&&c)grid[y][x]=c}
- function rows(x,y,art,pal){art.forEach((row,dy)=>[...row].forEach((ch,dx)=>px(x+dx,y+dy,pal[ch])))}
- function rect(x,y,n,m,col){for(let i=0;i<m;i++)for(let j=0;j<n;j++)px(x+j,y+i,col)}
- function mirrorRows(x,y,art,pal){rows(x,y,art,pal);art.forEach((row,dy)=>[...row].forEach((c,dx)=>px(w-1-x-dx,y+dy,pal[c])))}
- // Little wings and tails are independent, behind the body.
- if(a.species==='天使'){
-   mirrorRows(1,21,['.ooo...','owwwo..','owwlwo.','.owwwwo','..owwwo','...owo.','....o..'],{o:'#ae96ad',w:'#fff2e8',l:'#e7d3ea'});
- }
- if(a.species==='恶魔')rows(23,26,['.....o.','....odo','....odo','...odo.','..odo..','oddo...','oo.....'],{o:hairInk,d:shade(cloth)});
- if(a.species==='猫咪')rows(23,29,['....oo.','...ohho','...oddo','..odo..','oddo...','ooo....'],hairPal);
- // Rear hair locks for long styles and ponytails; face and shoulders share the same origin.
- if(a.hair==='长发'||a.hair==='狼尾'){
-   mirrorRows(5,11,[
-    'oooo','ohdo','ohdo','ohdo','ohdo','ohdo','ohdo','ohdo','ohdo','ohdo',
-    ...(a.hair==='长发'?['ohdo','ohdo','odho','odho','.oo.']:['odho','.oo.'])
-   ],hairPal);
- }
- if(a.hair==='双马尾')mirrorRows(2,8,[
-  '..oooo','..ohho','.ohlho','.ohhdo','.ohhdo','ohlhdo','ohhhdo','ohhhdo','.ohddo','.ohddo','..odo.','...o..'
- ],hairPal);
- // Leg and shoe layers: short, rounded shoes instead of oversized blocky feet.
- rows(10,30,[
-   '.oooo..oooo.','odddo..odddo','odldo..odldo','odddo..odddo',
-   'ossdo..odsso','ossdo..odsso',
-   'obbbo..obbbo','obgbooobgbbo','.oooo..oooo.'
- ],{o:'#5c4558',d:shade(cloth),l:light(cloth),s:skin,b:'#877184',g:'#cbb1ac'});
- // Outfit shapes share an attachment point at the neck. The sleeve silhouettes are softened by shading.
- rows(8,20,[
-  '.....osso.......','....occcco.....','...ollllcco.....',
-  '..olccccccdo....','.olccccccccdo...','.olccccccccdo...',
-  'olccccccccccdo..','odccccccccccdo..','odccccccccccdo..',
-  'osodccccccdosso.','osodccccccdosso.','.ooocccccdooo...','...oooooooo.....'
- ],clothPal);
- if(a.outfit==='背带裤'){
-   rows(11,23,['ow........wo','ow.cccc...wo','ow.cccc...wo','owggggggggwo','occcccccccco','olccwccccddo','olccwccccddo','occcccccccdo','oddddddddddo','.oooooooooo.'],clothPal);
-   rect(13,27,1,1,'#f4d597');rect(18,27,1,1,'#f4d597');
- }else if(a.outfit==='连衣裙'){
-   rows(9,23,['...w....w...','....wwww....','.....ww.....','...cccccc...','..occcccco..','..olccccdo..','.olccccccdo.','.olccccccdo.','olccccccccdo','odlddddddddo','.oooooooooo.'],clothPal);
- }else{
-   rows(11,22,['.w......w.','..w....w..','...w..w...','....ww....','....ww....','....qq....','..cccccc..','.olccdddo.','.oddddddo.'],clothPal);
- }
- // Face shape: outline, warm shadows, cheek light. Hand-made 20px wide pixels.
- rows(6,4,[
-   '.....oooooooooo.....','...oossssssssssoo...','..osllllllllllssso..','.osllllllllllllssso.',
-   '.osllllssssssssssdo.','osssssssssssssssssdo','osssssssssssssssssdo','osssssssssssssssssdo',
-   'osssssssssssssssssdo','osssssssssssssssssdo','osssssssssssssssssdo','osssssssssssssssssdo',
-   '.osssssssssssssssdo.','.ospssssssssssspsdo.','..osssssssssssssdo..','..odsssssssssssdo...',
-   '...odssssssssddo....','.....oodddddoo......','.......ooooo........'
- ],skinPal);
- // Ears on each side, chosen by species. Ears and halos don't replace hair.
- if(a.species==='精灵')mirrorRows(3,12,['oo...','osoo.','.osso','..odo','...o.'],skinPal);
- else mirrorRows(5,12,['.o.','oso','oso','odo','.o.'],skinPal);
- // Coherent hand-authored hair shapes, with clusters of shade and highlights.
- const bangs={
-  '短发':[
-   '........ooooooo.........','.....ooohhhhhhooo.......','....ohhllllhhhhddo......','...ohllllhhhhhddddo.....','..ohhllhhhhhhhdddddo....',
-   '..ohhhhhhhhhhhhhdddo....','.ohhhhhoooooohhdddddo...','.ohhhho......oohdddo....','.ohhdo.........odddo....','..odo...........oddo....','...o............odo.....'
+ const deep=x=>mix(x,[20,12,26],.63),mid=x=>mix(x,[48,23,44],.32),lite=x=>mix(x,[255,240,221],.35);
+ const hair=a.hair_color,skin=a.skin_color,cl=a.clothes_color,eye=a.eye_color,hi=a.highlight_color;
+ const hp={o:deep(hair),h:hair,d:mid(hair),l:lite(hair),x:hi},sp={o:'#874b53',s:skin,d:mix(skin,[184,86,96],.45),p:'#e99591',l:lite(skin)};
+ const cp={o:deep(cl),c:cl,d:mid(cl),l:lite(cl),w:'#f0e7e5',g:'#f7d366',n:'#afa5b1',s:skin,p:sp.p,t:'#65414a'};
+ function px(x,y,c){if(c&&x>=0&&x<W&&y>=0&&y<H)grid[y][x]=c}
+ function rows(x,y,art,pal){art.forEach((s,j)=>[...s].forEach((c,i)=>px(x+i,y+j,pal[c])))}
+ function mirror(x,y,art,pal){rows(x,y,art,pal);art.forEach((s,j)=>[...s].forEach((c,i)=>px(W-1-x-i,y+j,pal[c])))}
+ // Species extras are placed behind the body.
+ if(a.species==='天使')mirror(0,16,['.oo..','owwo.','owwwo','olwwo','.olwo','..oo.'],{o:'#8d85bc',w:'#fff4f9',l:'#cab8e1'});
+ if(a.species==='猫咪' || a.species==='恶魔')rows(15,20,['...oo','..odo','..odo','.odo.','odo..','oo...'],a.species==='猫咪'?hp:{o:'#624052',d:'#95618b'});
+ // Rear hair silhouette: chunky, textured locks. Short styles end at the jaw.
+ const long=[
+ '...oooooooooo...','..ohhhhhhhlhho..','.olhhhhhhhhddho.','.olhhhhhhhhhdho.','olhhhhhhhhhhddho','ohhhhhhhhhhhhddo',
+ 'ohdhhhhhhhhhdddo','ohdhhhhhhhhhhddo','ohdhhhhhhhhhdddo','ohdhhhhhhhhhdddo','ohdhhhhhhhhhhddo','ohdhhhhhhhhhdddo',
+ 'ohdhhhhhhhhhdddo','ohdhhhhhhhhhdddo','ohdhhhhhhhhhhddo','olodhhhhhhhhdddo','olodhhhhhhhhdddo','oolohhhhhhhddloo',
+ '.olodhhhhhhddlo.','.olodhhhhhhddlo.','..ooo......ooo..'];
+ if(a.hair==='长发')rows(2,3,long,hp);
+ else if(a.hair==='双马尾'){
+   mirror(1,7,['.ooo','ohlo','ohdo','ohdo','ohdo','oloo','ohdo','ohdo','oloo','ohdo','oloo','ohdo','.oho','.ooo'],hp);
+ }else if(a.hair==='狼尾')rows(3,4,long.slice(0,14).map(s=>s.slice(1,-1)),hp);
+ else rows(3,4,long.slice(0,a.hair==='短发'?10:12).map(s=>s.slice(1,-1)),hp);
+ // Legs and shoes. Front view uses 2-pixel leg highlights, 1-pixel shadow.
+ rows(6,24,['.os..so.','oss..sso','oss..sso','ods..sdo','ods..sdo','ott..tto','otttttto','.oooooo.'],{...sp,t:'#5e3540'});
+ // Sleeves, arms and base outfit. Each outfit can use two colors + shadow.
+ rows(4,15,[
+ '....osso....','...occco....','..occccco...','.olccccddo..',
+ 'olccccccddo.','odccccccddo.','osocccccdoso','opocccccdopo',
+ 'opocccccdopo','.oocccccdoo.','..oooooooo..'
+ ],cp);
+ const outf={
+  '连衣裙':[
+   '...ooo...','..olwco..','..ocwco..','..ocwco..','..occco..','.olccccdo','olccccddo','odddddddo','ooooooooo'
   ],
-  '碎发':[
-   '.......oooooo...........','.....oohhhhhhhoo........','....ohllllhhhhddo.......','...ohllhhhhhhhhddo......','..ohhllhhhhhhxhhddo.....',
-   '.ohhhhhhhhhhxxhhhddo....','.ohhhhhhhhhhxhhhhddo....','.ohhhhhhhoohhhddhddo....','.ohhhhoohh.ohhddohdo....','..ohho.oh..ohhdo.odo....','..odo..o....ohdo..oo....','...o.........oo.........'
+  '背带裤':[
+   '..owwo...','.owwwwo..','owcwwcwo.','owcwwcwo.','ocgccgco.','olccccdo.','olccccdo.','odcoocdo.','oooooooo.'
   ],
-  '长发':[
-   '........ooooooo.........','.....ooohhhhhhooo.......','....ohhllllhhhhddo......','...ohllllhhhhhddddo.....','..ohhllhhhhhhxdddddo....',
-   '..ohhhhhhhhhxhhhdddo....','.ohhhhhhhhhohhhhddddo...','.ohhhhhhho..ohhhddddo...','.ohhhhho.....oohhdddo...','.ohhho.........ohdddo...','.ohdo...........odddo...','.ohdo...........odddo...'
+  '卫衣':[
+   '..owwo...','.ocwwco..','occccccdo','olccccddo','olccccddo','occccccdo','ocldldcdo','odddddddo','ooooooooo'
   ],
-  '双马尾':[
-   '.......oooooo...........','.....oohhhhhhhoo........','....ohllllhhhhddo.......','...ohllhhhhhhhdddo......','..ohhllhhhhhhhhdddo.....',
-   '..ohhhhhhhhhhhhdddo.....','.ohhhhhhhooohhhddddo....','.ohhhhhoo...oohhdddo....','.ohhho..o...o.ohdddo....','..odo.........oddo......','...o...........oo.......'
+  '制服':[
+   '..owwo...','.ocwwco..','ocwcwcddo','ocwcwcddo','olccgccdo','occcgccdo','odddddddo','ownwnwnwo','ooooooooo'
   ],
-  '狼尾':[
-   '......ooooo..oo.........','....oohhhhooohhoo.......','...ohhllllhhhhhhdo......','..ohhlllhhhhhhhhhdo.....','.ohhhhllhhhhhxhhhhdo....',
-   '.ohhhhhhhhhhxhhhhddo....','.ohhhhhhhhhhxhhhhddo....','.ohhhhhhhoohhhhddddo....','.ohhhoohho.ohhddoddo....','..ohho.oh..ohhdo.oddo...','..odo..o....ohdo..odo...','...o.........oo....o....'
+  '背带裙':[
+   '..owwo...','.owwwwo..','owcwwcwo.','owcwwcwo.','ocgccgco.','olccccddo','olccccddo','odddddddo','ooooooooo'
+  ],
+  '针织衫':[
+   '..owwo...','.olllco..','olclclcdo','occcccddo','olclclddo','occcccddo','olclclddo','odddddddo','ooooooooo'
   ]
  };
- rows(4,1,bangs[a.hair],hairPal);
- if(a.species==='猫咪')mirrorRows(5,0,['oo....','oho...','ohho..','ohpho.','ohhhho','oddddo','.oooo.'],{...hairPal,p:'#d99ca8'});
- if(a.species==='兔兔')mirrorRows(9,0,['.oo.','ohho','ohpo','ohpo','ohpo','ohpo','oddo','.oo.'],{...hairPal,p:'#e9a4b8'});
- if(a.species==='恶魔')mirrorRows(6,1,['oo...','odo..','.odo.','.oddo','..ooo'],{o:'#55405c',d:'#9d749a'});
- if(a.species==='天使')rows(10,0,['..oooooooo..','.oggggggggo.','..oooooooo..'],{o:'#9d855e',g:'#f4d88a'});
- if(a.hair==='双马尾')mirrorRows(5,7,['ooo','ogo','ooo'],{o:bodyInk,g:'#efd09a'});
- // Eyes use 2–3 pixel pupils, selective white highlights and lash lines.
- const eyepal={o:dark(eye),i:eye,l:light(eye),w:'#fff8ec'};
- if(sleep)mirrorRows(10,14,['.oo.','o..o'],eyepal);
+ rows(6,16,outf[a.outfit]||outf['卫衣'],cp);
+ // Neck and face. Eyes are drawn on a separate shared layer.
+ rows(8,14,['.dd.','.ss.','.ss.'],sp);
+ rows(5,6,[
+  '..oooooo..','.ollllllo.','osssssssso','osssssssso','osssssssso','osssssssso','osssssssso','osssssssso',
+  '.ssssssss.','..dddddd..'
+ ],sp);
+ if(a.species==='精灵')mirror(2,10,['oo..','.sso','..do','...o'],sp);
+ // Hair has true chunky asymmetric bangs, no rounded icon faces.
+ const bangs={
+  '短发':['...ooooooo...','..ohhllhhho..','.ohhllhhhddo.','ohhhhhhhhhddo','ohhhhhhhhhddo','ohhhooohhdddo','ohho...ohdddo','odo.....odd.o'],
+  '碎发':['...ooooooo...','..ohhllhhho..','.ohhllhhhddo.','ohhhhhhhhhddo','ohhhhhxhhhddo','ohhhooohhdddo','ohho.oh.ohddo','odo..o...odd.','oo......o....'],
+  '长发':['...ooooooo...','..ohhllhhho..','.ohhllhhllho.','ohhhllhhllhdo','ohhhhhhhllhdo','ohhhooohhhddo','ohho...ohdddo','odo.....odd.o','oo......o....'],
+  '双马尾':['...ooooooo...','..ohhllhhho..','.ohhllhhhddo.','ohhhhllhhhddo','ohhhhhhhhhddo','ohhoooohhdddo','ohho..o.ohddo','odo......oddo'],
+  '狼尾':['..oooooo.oo..','.ohhllhhohho.','ohhllhhhhhhdo','ohhhhhhhxhddo','ohhhhhhxhhddo','ohhhooohhdddo','ohho.oh.oddo','odo..o...oddo','oo........o..']
+ };
+ rows(3,3,bangs[a.hair],hp);
+ // Species head details stay in the headwear region.
+ if(a.species==='猫咪')mirror(3,1,['oo...','oho..','ohpo.','ohhho','ooooo'],{...hp,p:'#d797b5'});
+ if(a.species==='兔兔')mirror(5,0,['oo.','oho','opo','opo','opo','oho','ooo'],{...hp,p:'#e6a0bf'});
+ if(a.species==='恶魔')mirror(3,2,['o...','odo.','.odo','.ooo'],{o:'#592a48',d:'#ae698a'});
+ if(a.species==='天使')rows(6,0,['.oooooo.','oggggggo','.oooooo.'],{o:'#a88446',g:'#ffe0a1'});
+ // Face details: 2×3 iris columns, light sclera, black lashes. Every eye choice stays pixel aligned.
+ const ep={o:'#211823',w:'#fff6e9',i:eye,d:mid(eye),l:lite(eye)};
+ if(sleep)mirror(6,11,['ooo','.o.'],ep);
  else {
-  const eyeart={圆眼:['.oo.','oiwo','oilo','.oo.'],狭长眼:['oooo','.iwo','.oo.'],下垂眼:['.oo.','oiwo','oilo','o...']};
-  mirrorRows(10,13,eyeart[a.eyes],eyepal);
+   const eyes={圆眼:['ooo','wid','wil','ww.'],狭长眼:['ooo','wid','wwi'],下垂眼:['ooo','wid','wii','wwo']};
+   mirror(6,10,eyes[a.eyes],ep);
  }
- rows(15,17,['.d.','...','.o.'],{d:shade(skin),o:skinInk});
- mirrorRows(9,17,['ppp','.p.'],skinPal);
- if(a.feature==='泪痣')px(12,17,skinInk);
- if(a.feature==='雀斑'){[10,12,19,21].forEach((x,i)=>px(x,17+(i%2),skinInk))}
- if(a.feature==='小虎牙')px(16,19,'#fff8ec');
+ mirror(5,13,['p.'],sp);
+ if(a.feature==='泪痣')px(7,13,'#85545e');
+ if(a.feature==='雀斑'){px(6,13,'#85545e');px(8,14,'#85545e');px(11,14,'#85545e');px(13,13,'#85545e')}
+ if(a.feature==='小虎牙')px(10,14,'#fff7e8');
+ // Front locks go over clothing but don't cover face/eyes.
+ if(a.hair==='长发')mirror(2,9,['.ohd','.ohd','.od.','ohdo','olho','ohdo','.od.','ohdo','olho','ohdo','.od.','ohdo','olho','ohdo','oloo','.oo.'],hp);
+ mirror(4,21,['ss','sp','oo'],{s:skin,p:sp.p,o:deep(cl)});
+ if(a.hair==='双马尾')mirror(2,7,['ooo','ogo','ooo'],{o:deep(cl),g:lite(cl)});
+ // Accessories, including larger bows and hats; rest of silhouette remains unchanged.
  if(a.accessory==='眼镜'){
-  mirrorRows(8,12,['.oooooo.','o......o','o......o','o......o','.oooooo.'],{o:'#76606f'});
-  rect(15,14,2,1,'#76606f');
+  mirror(5,9,['.oooo.','o....o','o....o','.oooo.'],{o:'#62515f'});rows(9,11,['oo'],{o:'#62515f'});
  }
- if(a.accessory==='耳饰')rows(5,16,['.o.','ogo','.g.'],{o:'#8b735c',g:'#f2d083'});
- if(a.accessory==='蝴蝶结')rows(19,5,['op..po','opoppo','oppopo','.oooo.'],{o:bodyInk,p:'#e6a4c0'});
- if(a.accessory==='耳机'){
-   mirrorRows(4,8,['..oooo','.od...','od....','od....','ob....','ob....','obl...','.ob...','..oo..'],{o:'#554358',d:'#9b899d',b:'#74667a',l:'#b9a5bc'});
- }
- // Collect runs rather than one SVG node per pixel; integer grid prevents blurry edges.
+ if(a.accessory==='耳饰')rows(3,12,['.o.','ogo','.o.'],{o:'#8b6748',g:'#f4d074'});
+ if(a.accessory==='发卡')rows(4,6,['g.g','g.g'],{g:lite(cl)});
+ if(a.accessory==='蝴蝶结')rows(3,0,['.oooo....oooo.','olllco..oclllo','olccccoocccclo','occcclgglcccco','oddddoccoddddo','.oooo.oo.oooo.'],cp);
+ if(a.accessory==='贝雷帽')rows(3,0,['....o........','...ooooooo...','..oollllloo..','.ollllllccco.','olccccccccddo','odddddddddddo','.oooooooooo..'],{...cp,o:deep(cl)});
+ if(a.accessory==='耳机')mirror(2,7,['.ooo','odd.','ocl.','ocl.','odd.','.oo.'],{o:'#382a3b',d:'#806b9c',c:cl,l:lite(cl)});
  let paths={};
- for(let y=0;y<h;y++){for(let x=0;x<w;){const c=grid[y][x];let end=x+1;while(end<w&&grid[y][end]===c)end++;if(c)paths[c]=(paths[c]||'')+'M'+x+' '+y+'h'+(end-x)+'v1h-'+(end-x)+'z';x=end}}
- return '<g transform="translate(-30 -10) scale(1.875)" shape-rendering="crispEdges">'+Object.keys(paths).map(c=>'<path fill="'+c+'" d="'+paths[c]+'"/>').join('')+'</g>';
+ for(let y=0;y<H;y++)for(let x=0;x<W;){const c=grid[y][x];let end=x+1;while(end<W&&grid[y][end]===c)end++;if(c)paths[c]=(paths[c]||'')+'M'+x+' '+y+'h'+(end-x)+'v1h-'+(end-x)+'z';x=end}
+ return '<g transform="translate(-25 -15) scale(2.5)" shape-rendering="crispEdges">'+Object.keys(paths).map(c=>'<path fill="'+c+'" d="'+paths[c]+'"/>').join('')+'</g>';
 }
 
 function kidSprite(k){return k.avatar?pixelKid(k.avatar,k.room==='午睡室'):robot(k.skin,k.room==='午睡室')}

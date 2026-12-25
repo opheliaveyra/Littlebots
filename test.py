@@ -41,6 +41,8 @@ async def test():
             await ws.send(a['parent']);await ws.recv()
             handbook=await x('read_handbook')
             assert '人类' in handbook['avatar_options']['choices']['species']
+            assert '贝雷帽' in handbook['avatar_options']['choices']['accessory']
+            assert '制服' in handbook['avatar_options']['choices']['outfit']
             av=(await web(a['parent'],'avatar',text={'species':'恶魔','hair':'狼尾','hair_color':'#202020','accessory':'眼镜'}))['me']['avatar']
             assert av['species']=='恶魔' and av['hair_color']=='#202020'
             assert 'error' in await web(a['parent'],'avatar',text={'skin_color':'<svg>'})
@@ -61,7 +63,8 @@ async def test():
             parent_update=await web(a['parent'],'avatar',id='2',text={'species':'猫咪','eyes':'狭长眼'})
             assert parent_update['me']['avatar']['species']=='猫咪'
             assert (await y('perceive'))['me']['avatar'] is None
-            av=(await x('set_appearance',appearance={'species':'恶魔','accessory':'眼镜','hair':'长发'}))['avatar']
+            av=(await x('set_appearance',appearance={'species':'恶魔','accessory':'贝雷帽','hair':'长发','outfit':'制服'}))['avatar']
+            assert av['accessory']=='贝雷帽' and av['outfit']=='制服'
             print('PASS: avatar initial enrollment, parent editor, MCP editing, validation, identity isolation and reset')
             assert len((await x('perceive'))['roster'])==2
             await x('act',action='分享',target='2')
@@ -98,6 +101,7 @@ async def test():
         p.terminate();p.wait(8);await boot()
         assert (await web(a['parent']))['me']['friends']['布丁']==1
         assert (await web(a['parent']))['me']['avatar']['species']=='恶魔'
+        assert (await web(a['parent']))['me']['avatar']['outfit']=='制服'
         assert (await web(b['parent']))['me']['avatar'] is None
         print('PASS: avatar and legacy preset persistent after restart')
         await web(admin,'rotate',id='1')

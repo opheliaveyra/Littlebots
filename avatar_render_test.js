@@ -45,4 +45,20 @@ assert(svg.includes('#282137'));
 if(process.env.AVATAR_SVG)fs.writeFileSync(process.env.AVATAR_SVG,
  '<svg xmlns="http://www.w3.org/2000/svg" width="540" height="440" viewBox="0 0 270 220"><rect width="270" height="220" fill="#fff7e7"/>'+
  ['人类','精灵','猫咪','兔兔','恶魔','天使'].map((sp,i)=>'<g transform="translate('+(45+i%3*90)+' '+(32+Math.floor(i/3)*110)+')">'+t.pixelKid({...defaults,species:sp,hair:['碎发','长发','短发','双马尾','狼尾','长发'][i],outfit:['背带裤','连衣裙','卫衣'][i%3],accessory:['眼镜','蝴蝶结','耳机','无','耳饰','眼镜'][i],hair_color:['#282137','#D9B3A0','#403364','#F0D9CF','#302637','#F1E9D9'][i],clothes_color:['#49306B','#A9E5CD','#FFCF67','#FE9CB2','#B398EB','#91D9F4'][i],highlight_color:'#B7A6DF'})+'</g>').join('')+'</svg>');
+if(process.env.OUTFIT_SVG){
+ const common={...defaults,species:'人类',hair:'长发',hair_color:'#50333D',eye_color:'#2374CD',highlight_color:'#B57E96',skin_color:'#FFD2B1',eyes:'圆眼'};
+ const samples=[
+  {outfit:'制服',accessory:'贝雷帽',clothes_color:'#354D78'},
+  {outfit:'连衣裙',accessory:'蝴蝶结',clothes_color:'#C73650'},
+  {outfit:'卫衣',accessory:'发卡',clothes_color:'#9562BD'},
+  {outfit:'背带裙',accessory:'蝴蝶结',clothes_color:'#E07EAB'},
+  {outfit:'背带裤',accessory:'无',clothes_color:'#3164C3'},
+  {outfit:'针织衫',accessory:'蝴蝶结',clothes_color:'#77BEC4'}
+ ];
+ let cells=samples.map((a,i)=>{
+  const x=(i%3)*120,y=Math.floor(i/3)*136;
+  return '<g transform="translate('+x+' '+y+')"><rect x="7" y="7" width="106" height="122" rx="9" fill="'+['#e8e5ff','#f8e6eb','#eee4fb','#f9e3ec','#e4eaff','#e5f5f0'][i]+'"/><ellipse cx="60" cy="106" rx="21" ry="4" fill="#8a759d" opacity=".25"/><g transform="translate(60 32) scale(1.05)">'+t.pixelKid({...common,...a})+'</g></g>';
+ }).join('');
+ fs.writeFileSync(process.env.OUTFIT_SVG,'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="816" viewBox="0 0 360 272"><rect width="360" height="272" fill="#fff8ed"/>'+cells+'</svg>');
+}
 console.log('PASS: all option variants, safe colors, real editor arrow/color controls, legacy skin fallback, custom roster render');
