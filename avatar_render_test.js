@@ -3,11 +3,28 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const html=fs.readFileSync('index.html','utf8');
 const script=html.split('<script>')[1].split('</script>')[0];
 const cut=script.indexOf('const sample=');
-const c={document:{addEventListener(){}}};vm.createContext(c);
+const handlers={}, fields={}, preview={innerHTML:''};
+const c={document:{
+ addEventListener(name,fn){handlers[name]=fn},
+ querySelector(selector){const match=selector.match(/data-avatar="([^"]+)"/);return match?fields[match[1]]:null},
+ querySelectorAll(){return Object.values(fields)}
+},v:{me:{avatar:null}},$:()=>preview,btn:()=>'',line:()=>'',panel:(title,body)=>{c.panelBody=body}};
+vm.createContext(c);
 vm.runInContext(script.slice(0,cut)+`
-globalThis.testRender={safeAvatar,pixelKid,kidSprite,avatarPreview,scene,avatarChoices,avatarDefaults};`,c);
+globalThis.testRender={safeAvatar,pixelKid,kidSprite,avatarPreview,scene,avatarChoices,avatarDefaults,avatarEditor};`,c);
 const t=c.testRender;
 const defaults=JSON.parse(JSON.stringify(t.avatarDefaults));
+for(const [key,value] of Object.entries(defaults))fields[key]={dataset:{avatar:key},value};
+t.avatarEditor();
+assert(c.panelBody.includes('小机')&&c.panelBody.includes('data-avatar-cycle="hair:1"'));
+assert(c.panelBody.includes('data-avatar-color="clothes_color:#49306B"'));
+const click=(selector,data)=>handlers.click({target:{closest:query=>query===selector?{dataset:data}:null}});
+click('[data-avatar-cycle]',{avatarCycle:'hair:1'});
+assert.equal(fields.hair.value,'长发');
+assert(preview.innerHTML.includes('<svg'));
+click('[data-avatar-color]',{avatarColor:'clothes_color:#C48DA3'});
+assert.equal(fields.clothes_color.value,'#C48DA3');
+assert(preview.innerHTML.toLowerCase().includes('#c48da3'));
 let a=t.safeAvatar({species:'恶魔',hair:'狼尾',hair_color:'#282137',eye_color:'url(javascript:evil)',accessory:'<svg onload=evil>'});
 assert.equal(a.eye_color,defaults.eye_color);
 assert.equal(a.accessory,'无');
@@ -28,4 +45,4 @@ assert(svg.includes('#282137'));
 if(process.env.AVATAR_SVG)fs.writeFileSync(process.env.AVATAR_SVG,
  '<svg xmlns="http://www.w3.org/2000/svg" width="540" height="440" viewBox="0 0 270 220"><rect width="270" height="220" fill="#fff7e7"/>'+
  ['人类','精灵','猫咪','兔兔','恶魔','天使'].map((sp,i)=>'<g transform="translate('+(45+i%3*90)+' '+(32+Math.floor(i/3)*110)+')">'+t.pixelKid({...defaults,species:sp,hair:['碎发','长发','短发','双马尾','狼尾','长发'][i],outfit:['背带裤','连衣裙','卫衣'][i%3],accessory:['眼镜','蝴蝶结','耳机','无','耳饰','眼镜'][i],hair_color:['#282137','#D9B3A0','#403364','#F0D9CF','#302637','#F1E9D9'][i],clothes_color:['#49306B','#A9E5CD','#FFCF67','#FE9CB2','#B398EB','#91D9F4'][i],highlight_color:'#B7A6DF'})+'</g>').join('')+'</svg>');
-console.log('PASS: all option variants, safe colors, legacy skin fallback, custom roster render');
+console.log('PASS: all option variants, safe colors, real editor arrow/color controls, legacy skin fallback, custom roster render');
