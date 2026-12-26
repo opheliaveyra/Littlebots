@@ -93,10 +93,16 @@ async function update(op,id,text){
   panel('限时学生入口','<p>截止 '+esc(new Date(data.until*1000).toLocaleString())+'，只能在可信工具中使用。不要公开或发送截图。</p><b>Streamable HTTP</b><pre>'+esc(data.url)+'/mcp</pre><b>旧版 SSE</b><pre>'+esc(data.url)+'/sse</pre>'+line(btn('cancelpass','立即撤销'),btn('close','收好','gold')));return
  }
  if(['issue','rotate'].includes(op)){
-  panel('学号 '+data.id+' · 请分别保管','<p>以下两张卡只显示一次。请分别复制保存。家长卡不可交给小机。</p><b>家长通行证</b><pre>'+esc(data.parent)+'</pre><b>学生证 · 填入客户端的私密凭证栏</b><pre>'+esc(data.agent)+'</pre><b>Streamable HTTP 地址</b><pre>'+esc(data.url)+'</pre><small>若地址为 127.0.0.1，只供服务器本机使用。补发将同时废止旧卡。</small>'+line(btn('close','我已分别保存','gold')));return
+  if(op==='issue'&&v.nextId===data.id){
+   // Refresh even when the live connection is reconnecting.
+   const fresh=await web('view').catch(()=>null)
+   if(session!==key)return
+   if(fresh&&fresh.seq>=v.seq){v=fresh;draw()}
+  }
+  panel('学号 '+data.id+' · '+(op==='issue'?'学籍已创建':'补发成功'),'<p>以下两张卡只显示一次。请分别复制保存。家长卡不可交给小机。</p><b>家长通行证</b><pre>'+esc(data.parent)+'</pre><b>学生证 · 填入客户端的私密凭证栏</b><pre>'+esc(data.agent)+'</pre><b>Streamable HTTP 地址</b><pre>'+esc(data.url)+'</pre><small>若地址为 127.0.0.1，只供服务器本机使用。补发将同时废止旧卡。</small>'+line(btn('close','我已收好两张卡','gold')));return
  }
  if(v.demo || data.seq>=v.seq)v=data;
- dlg.close();draw();toast(v.demo?'已在试玩中更新':'已更新')
+ dlg.close();draw();toast(op==='revoke'?'学籍已撤销，名额已恢复':v.demo?'已在试玩中更新':'已更新')
 }
 async function go(a){
  const [op,id]=a.split(':'),m=v.me,k=v.roster.find(q=>q.id===id),admin=v.role==='admin';
@@ -131,17 +137,34 @@ async function go(a){
  case 'login':login();break;
  case 'connect':{const token=$('#pass').value.trim();if(!token)throw Error('请填写通行证');v=await web('view','','',token);key=token;dlg.close();room=page=0;focusKid=stamp="";draft=null;toy=0;watch();if(v.me?.here)locate(v.me);else draw();break}
  case 'rooms':panel('逛一逛',rooms());break;
- case 'roster':panel('小机花名册',v.roster.map(x=>line(btn('kid:'+x.id,'#'+x.id+' '+(x.name||'待报到')+' · '+x.grade+' / '+x.room,x.here?'mint':''))).join('')+line(btn('rooms','看看其他房间','lilac')));break;
+ case 'roster':panel('小机花名册',(admin?tag('已用名额',v.roster.length+' / '+v.capacity):'')+v.roster.map(x=>line(btn('kid:'+x.id,'#'+x.id+' '+(x.name||'待报到')+' · '+x.grade+' / '+x.room,x.here?'mint':''))).join('')+line(btn('rooms','看看其他房间','lilac')));break;
  case 'kid':
  if(!k)break;
  panel(k.name||'待报到',tag('学号 '+k.id+' · '+k.grade,k.skin+' · '+k.bag+'书包')+tag(k.room+' / '+k.mood,'来园 '+k.days+' 天　小红花 × '+k.stars)+
  (canDress(k)?line(btn('dress:'+id,'换造型','lilac')):'')+ (k.here?line(btn('find:'+id,'去'+k.room+'看看','mint')):'')+
  (m&&m.id===id?line(btn('diary','成长册'),btn('art','作品')):'')+
  (admin? (k.name?line(btn('star:'+id,'奖励小红花','gold')):'')+
- (!k.here?'<select aria-label="班级" id="grade">'+v.grades.map(n=>'<option '+(k.grade===n?'selected':'')+'>'+n+'</option>').join('')+'</select>'+line(btn('grade:'+id,'确认调班','lilac'))+'<small>升入一年级后只保留档案。调回幼儿园班级即可继续入园。</small>':'<p>离园后可以调班。</p>')+line(btn('confirm:'+id,'补发通行证')):'')+line(btn('roster','回花名册')));break;
+ (!k.here?'<select aria-label="班级" id="grade">'+v.grades.map(n=>'<option '+(k.grade===n?'selected':'')+'>'+n+'</option>').join('')+'</select>'+line(btn('grade:'+id,'确认调班','lilac'))+'<small>升入一年级后只保留档案。调回幼儿园班级即可继续入园。</small>':'<p>离园后可以调班。</p>')+line(btn('confirm:'+id,'补发通行证'))+(!k.name&&!k.days&&!k.here?line(btn('revokePrompt:'+id,'撤销未报到学籍')):''):'')+line(btn('roster','回花名册')));break;
  case 'info':accessGuide();break;
  case 'confirm':panel('补发两张卡？','旧的家长卡、学生证和剩余托管计划会同时失效。学籍仍保留。'+line(btn('rotate:'+id,'确认补发','gold'),btn('close','取消')));break;
- case 'issue':case 'rotate':case 'star':case 'grade':case 'drop':case 'pickup':case 'post':
+ case 'issue':
+  if(!admin)break
+  if(!v.nextId)throw Error('请刷新页面后重新登录')
+  if(v.roster.length>=v.capacity)throw Error('名额已满，可在学籍管理中撤销未报到学籍')
+  panel('签发预览',tag('预计学号 '+v.nextId,'中班 · 待报到')+
+   tag('当前名额 '+v.roster.length+' / '+v.capacity,'确认保存后才占用一个名额，并生成家长通行证和学生证。关闭或取消不保存。')+
+   line(btn('close','取消'),btn('saveIssue:'+v.nextId,'确认保存','gold')))
+  break
+ case 'saveIssue':
+  if(!admin||!dlg.open)break
+  if(id!==v.nextId)throw Error('学号已变化，请重新打开签发预览')
+  await update('issue',id);break
+ case 'revokePrompt':
+  if(admin&&k&&!k.name&&!k.days&&!k.here)
+   panel('撤销学号 '+id+'？','撤销后两张卡立即失效，释放一个名额。此操作无法撤回。'+line(btn('close','取消'),btn('revoke:'+id,'确认撤销','gold')))
+  break
+ case 'revoke':if(admin)await update(op,id);break
+ case 'rotate':case 'star':case 'grade':case 'drop':case 'pickup':case 'post':
  await update(op==='post'?'send':op,id,op==='post'?$('#letter').value:op==='grade'?$('#grade').value:'');break;
  case 'send':panel('给小机留言','<textarea placeholder="今天想跟小机说什么？" rows="3" maxlength="180" id="letter"></textarea><small>'+(v.demo?'只写进试玩联系册，不会真的发送。':'下次小机查看时可见。请写一行，不超过 180 字。')+'</small>'+line(btn('post','放进书包','gold'))+historyList(m.diary.filter(e=>['回信','留言'].includes(e.kind))));break;
  case 'diary':panel('成长纪念册',tag('我的小伙伴',Object.entries(m.friends).map(([n,q])=>n+' · 互动 '+q+' 次').join('，')||'等待第一次相遇')+tag('托管安排',m.plan.join('、')||'没有待执行动作')+m.reports.slice().reverse().map(z=>tag('第 '+z.day+' 天 · 放学记录',z.text)).join('')+historyList(m.diary));break;

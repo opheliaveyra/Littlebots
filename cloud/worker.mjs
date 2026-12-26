@@ -40,6 +40,8 @@ export class Garden extends DurableObject {
   const {kids,...meta}=w
   const rows=[meta,...kids].map(x=>JSON.stringify(x))
   this.ctx.storage.transactionSync(()=>{
+   // Rows are dense array positions, not student IDs. Trim after removal.
+   if(rows.length<this.rows.length)this.sql.exec('DELETE FROM garden WHERE id>=?',rows.length)
    rows.forEach((data,i)=>{
     if(data!==this.rows[i])this.sql.exec('INSERT OR REPLACE INTO garden (id,data) VALUES (?,?)',i,data)
    })

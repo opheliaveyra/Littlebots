@@ -61,6 +61,33 @@ v.role='admin'
 await go('find:37')
 assert.equal(page,1)
 assert(!canDress(v.roster.at(-1)))
+v.nextId='38';v.capacity=48;v.grades=['中班'];v.seq=1
+const calls=[]
+web=async(op,id)=>{
+ calls.push([op,id])
+ if(op==='issue')return {id,agent:'test',parent:'test',url:'test'}
+ if(op==='view')return {...v,nextId:'39',seq:2,roster:v.roster.concat({...v.roster[0],id:'38',name:'',days:0,here:false})}
+ if(op==='revoke')return {...v,seq:3,roster:v.roster.filter(x=>x.id!==id)}
+ throw Error('unexpected request')
+}
+await go('issue')
+assert($('#body').innerHTML.includes('saveIssue:38'))
+await go('close')
+assert.equal(calls.length,0)
+await go('issue')
+await go('saveIssue:38')
+assert.deepEqual(calls[0],['issue','38'])
+await go('kid:37')
+assert(!$('#body').innerHTML.includes('revokePrompt'))
+await go('kid:38')
+assert($('#body').innerHTML.includes('revokePrompt:38'))
+await go('revokePrompt:38')
+await go('close')
+assert.equal(calls.length,2)
+await go('revokePrompt:38')
+await go('revoke:38')
+assert(!v.roster.some(x=>x.id==='38'))
+console.log('PASS: preview, cancel, save and revoke')
 console.log('PASS: rooms, toys, wardrobe, schedule, pagination and roles')
 })()
 `

@@ -33,7 +33,22 @@ async def test():
         async def web(key,op='view',**kw):
             r=await c.post('/api',headers=hdr(key),json=dict(op=op,**kw))
             return r.json()
-        a,b=await web(admin,'issue'),await web(admin,'issue')
+        assert (await web(admin))['nextId']=='1'
+        assert 'error' in await web(admin,'issue')
+        assert not (await web(admin))['roster']
+        a,b=await web(admin,'issue',id='1'),await web(admin,'issue',id='2')
+        assert 'error' in await web(admin,'issue',id='2')
+        pending=await web(admin,'issue',id='3')
+        tail=await web(admin,'issue',id='4')
+        assert 'error' in await web(a['parent'],'revoke',id='3')
+        result=await web(admin,'revoke',id='3')
+        assert result['nextId']=='5' and [k['id'] for k in result['roster']]==['1','2','4']
+        assert (await web(tail['parent']))['me']['id']=='4'
+        assert 'error' in await web(pending['parent'])
+        assert (await c.post('/mcp',json={},headers=hdr(pending['agent']))).status_code==401
+        assert (await web(admin,'revoke',id='4'))['nextId']=='5'
+        assert len((await web(admin))['roster'])==2
+        print('PASS: confirmed issue, stale preview, revoke, card invalidation and capacity')
         assert 'error' in await web(a['agent'])
         assert 'error' in await web(a['parent'],'issue')
         assert (await c.post('/mcp',headers=hdr(a['parent']))).status_code==401
@@ -77,6 +92,7 @@ async def test():
             assert d['blocks']==['1'] and d['me']['art'] and d['me']['stars']==1
             assert any(e['source']=='托管' for e in d['events'])
             home=(await web(a['parent'],'pickup'))['me']
+            assert 'error' in await web(admin,'revoke',id='1')
             assert not home['plan']
             assert {'回信','折纸','画画'} <= set(home['reports'][-1]['tasks'])
             assert (await x('perceive'))['me']['reports'][-1]==home['reports'][-1]
@@ -99,6 +115,7 @@ async def test():
         p.terminate();p.wait(8);await boot()
         assert (await web(a['parent']))['me']['friends']['布丁']==1
         assert (await web(a['parent']))['me']['look']['h']==3
+        assert (await web(admin))['nextId']=='5'
         await web(admin,'rotate',id='1')
         assert 'error' in await web(a['parent'])
         assert (await c.post('/mcp',headers=hdr(a['agent']))).status_code==401

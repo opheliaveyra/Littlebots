@@ -8,7 +8,7 @@ test('timed activities, dismissal, idle garden and new day',()=>{
  try{
   const w=initial()
   for(const name of ['A','B']){
-   web(w,null,{op:'issue'},'https://example.org')
+   web(w,null,{op:'issue',id:String(w.kids.length+1)},'https://example.org')
    call(w,w.kids.at(-1),'enter_garden',{name},60)
   }
   const [a,b]=w.kids

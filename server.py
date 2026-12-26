@@ -99,19 +99,24 @@ def note(w,k,kind,msg,source='小机',private=False,**extra):
 def keykid(w,token,role):
     h=digest(token)
     return next((k for k in w['kids'].values() if k[role]==h),None)
+def next_id(w):
+    return w['nextNumber'] if 'nextNumber' in w else max(map(int,w['kids']),default=0)+1
 def issue(w,k=None):
     if k is None:
         check(len(w['kids'])<CAPACITY,f'本园已到 {CAPACITY} 个学籍。可补发旧卡或由园长调整 GARDEN_CAPACITY。')
-        i=str(len(w['kids'])+1)
+        i=str(next_id(w))
+        w['nextNumber']=int(i)+1
         k=dict(id=i,name='',grade='中班',skin=SKINS[(int(i)-1)%4],bag=BAGS[0],home='家长',here=False,room='家里',mood='期待',friends={},diary=[],art=[],stars=0,days=0,plan=[],due=0,letter=[],snack=0,last=0,active=0,done=[],gifts=[],reports=[])
         w['kids'][i]=k
     p,a=secrets.token_urlsafe(32),secrets.token_urlsafe(32)
     k.update(parent=digest(p),agent=digest(a),plan=[],passkey='',until=0,seen=0)
+    w['seq']+=1
     return dict(id=k['id'],parent=p,agent=a,url=SITE+'/mcp')
 def public(k):
     return dict(look=k.get('look',{}),toy=k.get('toy',''),**{f:k[f] for f in 'id name grade skin bag here room mood stars days'.split()})
 def view(w,k):
     data=dict(day=w['day'],phase=w['phase'],lesson=LESSONS[w['phase']] if w['phase']>=0 else ['等待入园','第一名小机签到后开园'],left=max(0,w['start']+1500-now()) if w['phase']>=0 else 0,roster=[public(j) for j in w['kids'].values() if j['name'] or not k],events=w['events'][-40:],blocks=w['blocks'],seq=w['seq'],role='parent' if k else 'admin',rooms=ROOMS,grades=GRADES,url=SITE,capacity=CAPACITY)
+    if k is None:data['nextId']=str(next_id(w))
     if k:data['me']={f:v for f,v in k.items() if f not in ['agent','parent','due','active','passkey']}
     return data
 def arrive(w,k):
@@ -256,9 +261,17 @@ def change(w,k,d):
     op=d.get('op')
     if op=='view':return view(w,k)
     if k is None:
-        if op=='issue':return issue(w)
+        if op=='issue':
+            check(d.get('id')==str(next_id(w)),'请重新打开签发预览，核对最新学号')
+            return issue(w)
         obj=w['kids'].get(str(d.get('id')))
         check(obj is not None,'没有该学号')
+        if op=='revoke':
+            check(not obj['name'] and not obj['here'] and not obj['days'],'只可撤销未报到的学籍')
+            w['nextNumber']=next_id(w)
+            del w['kids'][obj['id']]
+            w['seq']+=1
+            return view(w,None)
         if op=='rotate':return issue(w,obj)
         if op=='grade':
             grade=d.get('text');check(grade in GRADES,'班级错误')

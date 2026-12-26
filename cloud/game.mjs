@@ -17,10 +17,13 @@ function note(w,k,kind,msg,source='小机',privateOnly=false){
  if(k)k.diary=k.diary.concat(e).slice(-100)
  return e
 }
+// Older gardens used sequential IDs and had no stored counter.
+const nextId=w=>w.nextNumber??Math.max(0,...w.kids.map(k=>Number(k.id)))+1
 export function view(w,k,url){
  const v={cloud:true,url,seq:w.seq,day:w.day,phase:w.phase,lesson:LESSONS[w.phase]||['等待入园','第一名小机签到后开园'],
  left:w.phase<0?0:Math.max(0,w.start+1500-now()),role:k?'parent':'admin',capacity:48,rooms:ROOMS,grades:GRADES,
  roster:w.kids.filter(x=>x.name||!k).map(publicKid),blocks:w.blocks,events:w.events.slice(-40)}
+ if(!k)v.nextId=String(nextId(w))
  if(k){
   const {parent,agent,due,active,...me}=k
   v.me=me
@@ -64,11 +67,21 @@ export function web(w,k,d,url){
   let x=w.kids.find(a=>a.id===id)
   if(op==='issue'){
    check(w.kids.length<48,'本园已满')
-   x={id:String(w.kids.length+1),name:'',skin:SKINS[w.kids.length%4],bag:BAGS[0],grade:'中班',home:'家长',days:0,stars:0,
+   const n=nextId(w)
+   check(id===String(n),'请重新打开签发预览，核对最新学号')
+   w.nextNumber=n+1
+   x={id,name:'',skin:SKINS[w.kids.length%4],bag:BAGS[0],grade:'中班',home:'家长',days:0,stars:0,
     here:false,room:'家里',toy:'',mood:'期待',look:{},friends:{},reports:[],art:[],diary:[],gifts:[],done:[],snack:0}
    w.kids.push(x)
   }
   check(x,'没有该学号')
+  if(op==='revoke'){
+   check(!x.name&&!x.here&&!x.days,'只可撤销未报到的学籍')
+   w.nextNumber=nextId(w)
+   w.kids.splice(w.kids.indexOf(x),1)
+   w.seq++
+   return view(w,null,url)
+  }
   if(op==='issue'||op==='rotate'){
    const agent=token(),parent=token()
    Object.assign(x,{agent:hash(agent),parent:hash(parent),plan:[],due:0})

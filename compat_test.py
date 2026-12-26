@@ -31,8 +31,8 @@ async def check():
             assert res.is_success,res.text
             return res.json()
         admin=Path(tmp,'principal.txt').read_text().strip()
-        one=await post('issue',admin)
-        two=await post('issue',admin)
+        one=await post('issue',admin,id='1')
+        two=await post('issue',admin,id='2')
         token=one['agent']
         origin='https://frontend.example'
         pre=await c.options('/mcp',headers={'Origin':origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Authorization, MCP-Protocol-Version, Content-Type'})
