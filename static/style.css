@@ -1,0 +1,121 @@
+
+*{box-sizing:border-box}
+body{margin:0;color:#483450;font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;background-color:#dfd5fa;background-image:linear-gradient(#fff4 2px,transparent 2px),linear-gradient(90deg,#fff4 2px,transparent 2px);background-size:24px 24px}
+
+main{width:min(100%,448px);margin:auto;background:#fff7e7;min-height:100dvh;box-shadow:0 0 0 3px #483450,9px 0 #48345022}
+
+svg{display:block;width:100%;height:auto}
+button,[role=button]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+button,input,select,textarea{font:inherit;color:inherit;border:2px solid #483450;border-radius:0;min-height:43px;padding:8px 10px;background:#fffdf9;max-width:100%}
+
+button{font-weight:750;background:#fff3d6;box-shadow:0 3px #483450}
+button:active{translate:0 2px;box-shadow:none}
+button:disabled{opacity:.5;cursor:auto}
+
+button:hover,[role=button]:hover{filter:brightness(1.05)}
+
+input,textarea,select{width:100%}
+small,.note{color:#765d79;font-size:13px}
+h2{font-size:19px;letter-spacing:2px;margin:0 0 11px;text-align:center}
+
+h3{margin:12px 0 8px;font-size:16px}
+p{margin:7px 0 12px;overflow-wrap:anywhere}
+
+#feed{padding:12px 18px 20px;border-top:3px solid}
+
+.line{display:flex;gap:10px;flex-wrap:wrap;margin:11px 0}
+.line>*{flex:1;min-width:96px}
+
+.card{border:2px solid #483450;background:#fffefa;padding:10px 13px;border-radius:0;margin:9px 0;box-shadow:0 3px #eed4af;overflow-wrap:anywhere}
+.card b{color:#8054a9;font-size:14px}
+.card p{margin:3px 0}
+
+.gold{background:#ffcf67}
+.lilac{background:#d7c3ff}
+.mint{background:#a9e5cd}
+.flat{font-size:14px;box-shadow:none}
+
+nav{display:flex;gap:7px;justify-content:space-around;margin:14px 0;border-top:2px dashed #e4c192;padding-top:12px}
+nav button{font-size:14px;min-height:38px;flex:1;padding:5px}
+
+dialog{width:min(92vw,410px);background:#fff7e7;color:inherit;border:3px solid;border-radius:0;box-shadow:0 6px #483450,inset 0 0 0 4px #ffda9e;padding:17px;max-height:86dvh;overscroll-behavior:contain}
+
+dialog::backdrop{background:#37254699}
+dialog h2{text-align:left;padding-right:40px}
+
+#close{position:absolute;top:9px;right:12px;min-height:33px;line-height:1;padding:7px 10px;background:#ffb4bb}
+
+pre{white-space:pre-wrap;word-break:break-all;font-size:13px;background:#fff;border:1px dashed;padding:9px;user-select:all}
+
+#msg{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);border-radius:0;background:#483450;color:white;max-width:90%;width:max-content;padding:10px 18px;z-index:7;pointer-events:none}
+#msg:empty{display:none}
+
+.status{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:13px}
+.status button{min-height:30px;font-size:13px;padding:3px 8px;box-shadow:none}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important}
+}
+
+
+.brand,.bar,.shelf{display:flex;justify-content:space-between;align-items:center;gap:9px}
+.brand{padding:15px 16px 4px;font-size:21px}
+.bar{padding:9px 12px 12px}
+.bar button{font-size:14px;padding:6px;flex:auto}
+.floor{position:relative;aspect-ratio:3/2;background:#ffedcf center/cover;overflow:hidden;border-block:2px solid}
+.floor,img,image{image-rendering:pixelated}
+.child{position:absolute;bottom:10%;transform:translateX(-50%);width:24%;background:none;padding:0;box-shadow:none;border:0;z-index:1}
+.child img{display:block;width:100%}
+.child span{display:inline-block;background:#fff9e6;border-radius:0;font-size:12px;padding:1px 6px;border:1px solid}
+.sel{background:#ffe181!important;outline:2px solid #bf6857}
+#chosen{position:absolute;width:10%;bottom:2%;left:45%;z-index:4}
+.shelf{margin:4px 12px 10px;overflow:auto;padding:5px 4px 9px}
+.shelf button{flex:none;padding:2px}
+.shelf img{width:34px;display:block}
+.under small,.task{margin:6px 14px;display:block}
+.task{font-size:14px;font-weight:bold;color:#684c8b;margin-bottom:12px}
+.mirror{text-align:center;background:#eee7ff;border-radius:0}
+.mirror img{width:144px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:8px}
+.fields label{font-size:13px}
+.fields input{padding:2px}
+.hop{animation:hop .3s steps(3) 3}
+@keyframes hop{50%{translate:0 -10px}
+}
+@media(max-width:360px){.bar button{font-size:12px}
+}
+
+
+.floor i,.shelf i{display:block;width:32px;height:32px;background-image:url(toys.png);image-rendering:pixelated}
+
+.child i{position:absolute;right:0;top:0}
+.child span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.fields input[type=checkbox]{width:auto;min-height:0}
+.bar button{overflow-wrap:anywhere}
+.fields label{min-width:0}
+
+/* Stepped edges with a two-pixel outline and a pressed state. */
+:root{--ink:#483450;--rim:2px 0 var(--ink),-2px 0 var(--ink),0 -2px var(--ink),0 2px var(--ink)}
+button:not(.child),.card,.mirror,.child span{
+ border:0;box-shadow:var(--rim),inset 0 3px #ffffff85,inset 0 -3px #87436022,0 4px var(--ink);
+}
+button:not(.child):active{box-shadow:var(--rim),inset 0 3px #87436033}
+button:focus-visible{outline:3px solid #6941c2;outline-offset:4px}
+.child span{box-shadow:var(--rim);max-width:calc(100% - 5px);margin-top:2px}
+.child .sel,.shelf .sel{outline:0;--ink:#883d54}
+.child .sel::before{content:"";display:inline-block;width:6px;height:6px;background:#da5061;margin:0 4px 2px 0}
+.brand b::before{
+ content:"";display:inline-block;width:3px;height:3px;margin:0 24px 13px 0;color:#f36e89;
+ box-shadow:3px 0,6px 0,12px 0,15px 0,
+ 0 3px,3px 3px,6px 3px #ffccd1,9px 3px,12px 3px,15px 3px,18px 3px,
+ 0 6px,3px 6px,6px 6px,9px 6px,12px 6px,15px 6px,18px 6px,
+ 3px 9px,6px 9px,9px 9px,12px 9px,15px 9px,6px 12px,9px 12px,12px 12px,9px 15px;
+}
+.brand{background:#ffedcc;border-top:4px solid #fdaf88;padding-top:9px;padding-bottom:8px}
+.mirror{background:repeating-conic-gradient(#f7efff 0 25%,#ede2fd 0 50%) 0/24px 24px;margin:6px 2px 10px}
+.mirror img{width:128px;display:block;margin:auto}
+.fields select,.fields input{margin-top:4px}
+.fields input[type=checkbox]{accent-color:#74469a}
+.bar button[data-go=prev],.bar button[data-go=next]{font: bold 24px/1 monospace;flex:0 0 44px}
+nav{gap:9px}

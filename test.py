@@ -43,6 +43,18 @@ async def test():
             await x('enter_garden',name='Grape',home_name='家长')
             await y('enter_garden',name='布丁',skin='蜜糖熊')
             assert len((await x('perceive'))['roster'])==2
+            for f in ['garden.js','layers.js','avatar.js','app.js','style.css','toys.png',*(f'room{i}.png' for i in range(5))]:
+                assert (await c.get('/static/'+f)).status_code==200
+            await x('act',action='换装',look={'h':5,'hair':'aa55bb'})
+            await x('act',action='玩玩具',text='小熊')
+            kid=(await y('perceive'))['roster'][0]
+            assert kid['look']['h']==5 and kid['toy']=='小熊'
+            assert 'error' in await web(a['parent'],'dress',id='2',look={})
+            assert 'error' in await web(a['parent'],'dress',id='1',look={'h':999})
+            assert 'error' in await web(a['parent'],'dress',id='1',look={},previous={})
+            saved=await web(a['parent'],'dress',id='1',look={'h':3},previous=kid['look'])
+            assert saved['me']['look']=={'h':3,'hair':'aa55bb'}
+            print('PASS: static assets, toy, wardrobe permissions and conflicting edits')
             await x('act',action='分享',target='2')
             assert (await y('perceive'))['me']['snack']==3
             await web(a['parent'],'send',text='privateMessage')
@@ -86,6 +98,7 @@ async def test():
             print('PASS: stdio adapter')
         p.terminate();p.wait(8);await boot()
         assert (await web(a['parent']))['me']['friends']['布丁']==1
+        assert (await web(a['parent']))['me']['look']['h']==3
         await web(admin,'rotate',id='1')
         assert 'error' in await web(a['parent'])
         assert (await c.post('/mcp',headers=hdr(a['agent']))).status_code==401
