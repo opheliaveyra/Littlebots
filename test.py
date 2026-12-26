@@ -49,6 +49,13 @@ async def test():
             assert 'privateMessage' in str(await x('perceive')) and 'privateMessage' not in str(await y('perceive'))
             await x('act',action='回信',text='privateReply')
             await x('make_art',title='猫',rows=['12345670']*8)
+            await x('act',action='折纸',text='纸飞机')
+            await x('act',action='折纸',text='小船')
+            me=(await x('perceive'))['me']
+            assert me['grade']=='中班' and me['bag']=='小恐龙' and me['id']=='1'
+            assert me['done'].count('折纸')==1 and '回信' in me['done']
+            assert me['art'][-1]['title']=='猫' and me['gifts'][-1]=='小船'
+            assert '纸飞机' not in str(await y('perceive'))
             await web(admin,'star',id='1')
             assert 'privateReply' not in str(await web(admin))
             await x('set_plan',actions=['搭积木','午睡','看书','吃点心'])
@@ -57,7 +64,10 @@ async def test():
                 if d['blocks']:break
             assert d['blocks']==['1'] and d['me']['art'] and d['me']['stars']==1
             assert any(e['source']=='托管' for e in d['events'])
-            assert not (await web(a['parent'],'pickup'))['me']['plan']
+            home=(await web(a['parent'],'pickup'))['me']
+            assert not home['plan']
+            assert {'回信','折纸','画画'} <= set(home['reports'][-1]['tasks'])
+            assert (await x('perceive'))['me']['reports'][-1]==home['reports'][-1]
             assert not (await x('enter_garden'))['here']
             await web(admin,'grade',id='1',text='一年级')
             assert 'error' in await web(a['parent'],'drop')
