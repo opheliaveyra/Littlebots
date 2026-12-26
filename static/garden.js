@@ -2,7 +2,7 @@
 const toys=['小熊','小火车','彩虹塔','皮球','垂耳兔','小黄鸭','积木','小汽车','木琴']
 const skins=['葡萄猫','云朵兔','草莓机','蜜糖熊']
 const positions=[15,38,61,84]
-const fields={h:['发型',styles],e:['种族',ears],w:['衣服',wear],a:['配饰',acc],face:['眼睛',['杏眼','猫眼','下垂眼','豆豆眼','眨眼']]}
+const fields={h:['发型',styles],e:['种族',ears],w:['衣服',wear],a:['配饰',acc],face:['眼睛',['杏眼','猫眼','下垂眼','豆豆眼','眨眼']],expression:['表情',expressions]}
 const colors={hair:'发色',cloth:'衣服',skin:'肤色',eye:'瞳色',right:'另一眼',streak:'挑染色'}
 const flags={odd:'异瞳',stripe:'挑染',mole:'泪痣'}
 let focusKid='',toy=0,walking=0,draft,editing,baseLook

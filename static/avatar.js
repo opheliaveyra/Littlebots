@@ -8,6 +8,7 @@ for (const [key,data] of Object.entries(packedLayers)) {
 }
 const styles='碎发 狼尾 云朵卷 双丸子 短卷发 长直发 波波头 双马尾 高马尾 低双辫 公主切 侧麻花 丸子头 耳下短发 长卷发 小平头 刺猬头 侧马尾 蘑菇头 无发'.split(' ')
 const ears='人类 猫耳 兔耳 熊耳 精灵 恶魔 天使 机械'.split(' '),acc='无 细框眼镜 蝴蝶结 发箍 小芽 星星夹 耳钉'.split(' '),wear='背带裤 水手服 画画围裙 连帽衫 蓬蓬裙 森林斗篷'.split(' ')
+const expressions='自然 开心 微笑 困困 惊讶 委屈 生气'.split(' ')
 const presets=[
 ['小葡萄',1,1,0,0,'373044','504960','9070bf','b6b9d3'],
 ['云朵',2,2,0,1,'a7cdee','4476aa','68abe3'],
@@ -15,7 +16,7 @@ const presets=[
 ['布丁',4,3,0,3,'ac613c','643d3c','ecaa36'],
 ['金发女孩',5,0,3,4,'edb64c','3d82c8','f27492'],
 ['精灵新生',6,4,4,5,'6bc2a1','336663','44a38d']
-].map(([name,h,e,a,w,hair,eye,cloth,streak])=>({name,h,e,a,w,hair,eye,cloth,streak:streak||'fff0b5',stripe:!!streak,skin:'ffcfaa',right:eye,odd:false,face:0}))
+].map(([name,h,e,a,w,hair,eye,cloth,streak])=>({name,h,e,a,w,hair,eye,cloth,streak:streak||'fff0b5',stripe:!!streak,skin:'ffcfaa',right:eye,odd:false,face:0,expression:0}))
 function mix(c,d,p){return [0,2,4].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*(1-p)+parseInt(d.slice(i,i+2),16)*p).toString(16).padStart(2,'0')).join('')}
 const hex=n=>n.toString(16).padStart(6,'0')
 presets.forEach((p,i)=>Object.assign(p,{id:i,mole:!i,photo:false,face:i===2?4:0}))
@@ -25,6 +26,7 @@ function doll(o,frame=0){
  const px=Array(4096).fill(null)
 
  const {h,e,a,w,hair:H,eye:E,skin:S,cloth:C}=o,D='4b2e45',W='fff9e9',P='f3989b',Y='ffdb72',s=mix(S,'993840',.34),B=mix(H,D,.6),L=mix(H,W,.35)
+ const expression=o.expression||0
  let lift=frame===1||frame===3?1:0
  function p(x,y,c){y-=lift;if(x>=0&&x<64&&y>=0&&y<64)px[y*64+x]=c}
  function r(x,y,b,n,c){for(let i=0;i<b;i++)for(let j=0;j<n;j++)p(x+i,y+j,c)}
@@ -47,19 +49,69 @@ function doll(o,frame=0){
  r(30,29,4,3,s)
  if(h===19){oval(32,20,11,12,'a46158');oval(32,20,10,11,S);oval(29,13,4,1,mix(S,W,.5))}
  oval(32,22,10,10,'a75751');oval(32,22,10,9,s);oval(32,22,9,9,S);oval(32,24,8,6,mix(S,W,.29))
- both(j=>{let x=j?42:22;oval(x,26,2,2,s);oval(x,25,2,1,S)})
+ if(e!==4)both(j=>{let x=j?42:22;oval(x,26,2,2,s);oval(x,25,2,1,S)})
  hair(false)
+ // Draw separate silhouettes, not shared triangles. The mirrored base of each
+ // head-top accessory follows that hairstyle's local contour.
+ function stamp(rows,x,y,mirror,palette){
+  rows.forEach((row,i)=>[...row].forEach((ch,k)=>{
+   if(palette[ch])p(mirror?64-(x+k):x+k,y+i,palette[ch])
+  }))
+ }
+ if(e===4)both(j=>stamp([
+  'd',
+  'sdd',
+  ' sssdd',
+  ' sssppdd',
+  '  sspppsd',
+  '   dsppssd',
+  '    dssssd',
+  '      dddd'
+ ],13,20,j,{d:s,s:S,p:mix(S,P,.7)}))
+ if(e===1||e===5)both(j=>{
+  const x=j?42:22
+  const top=h===19?10:Math.min(14,...wig.filter(([k])=>Math.abs(k%64-x)<=1).map(([k])=>k>>6))
+  if(e===1)stamp([
+   ' dd',
+   'dhhd',
+   'dhhhd',
+   'dhpphd',
+   'dhppphd',
+   ' dhpplhd',
+   ' dhpphlhd',
+   '  dhhhlhh',
+   '   hhhhhh'
+  ],17,Math.max(1,top-6),j,{d:B,h:H,l:L,p:mix(P,S,.24)})
+  else stamp([
+   ' d',
+   ' dd',
+   ' dld',
+   '  dld',
+   '  drld',
+   '   drrd',
+   '   dlrrd',
+   '   drrsd',
+   '   dsssd',
+   '    ddd'
+  ],17,Math.max(1,top-5),j,{d:'55263b',r:'a84c68',l:'e1919b',s:'793650'})
+ })
  both(j=>{let x=j?37:27,c=j&&o.odd?o.right:E
  r(x-2,27,4,1,mix(P,S,.75));r(x-1,27,2,1,mix(P,S,.41))
- if(frame===2||o.face===4&&j){r(x-2,24,5,1,D);r(x-1,23,3,1,D);return}
- if(o.face===3){oval(x,24,1,2,D);p(x,23,W);return}
- r(x-2,23,5,3,W);r(x-2,22,5,1,D);r(x-2,23,5,3,mix(c,D,.3));r(x-1,23,3,4,c);r(x-1,23,3,1,mix(c,D,.66));r(x-1,26,3,1,mix(c,W,.44));p(x-1,23,W);p(x-1,24,mix(c,W,.7));p(x,24,mix(c,D,.5));p(x+1,25,mix(c,W,.82));p(x+(j?3:-3),o.face===1?21:o.face===2?24:22,D);r(x-1,21,3,1,mix(D,B,.5))
+ if(frame===2||expression===3||o.face===4&&j){r(x-2,24,5,1,D);p(x-2,23,D);p(x+2,23,D);return}
+ if(expression===1){r(x-1,23,3,1,D);p(x-2,24,D);p(x+2,24,D);p(x-3,25,D);p(x+3,25,D);return}
+ if(expression===4){oval(x,24,2,3,D);oval(x,24,1,2,c);p(x-1,23,W);p(x,24,W);return}
+ if(o.face===3){oval(x,24,1,2,D);p(x,23,W);if(expression===5||expression===6){let dir=j?-1:1;for(let i=-1;i<=1;i++)p(x+i,20+(expression===5?-dir:dir)*i,D)}return}
+ r(x-2,23,5,3,W);r(x-2,22,5,1,D);r(x-2,23,5,3,mix(c,D,.3));r(x-1,23,3,4,c);r(x-1,23,3,1,mix(c,D,.66));r(x-1,26,3,1,mix(c,W,.44));p(x-1,23,W);p(x-1,24,mix(c,W,.7));p(x,24,mix(c,D,.5));p(x+1,25,mix(c,W,.82));p(x+(j?3:-3),o.face===1?21:o.face===2?24:22,D);if(expression===5||expression===6){let dir=j?-1:1;for(let i=-1;i<=1;i++)p(x+i,20+(expression===5?-dir:dir)*i,D);if(expression===5)p(x+(j?2:-2),27,'9cd1e6')}else r(x-1,21,3,1,mix(D,B,.5))
  })
  if(o.mole)p(39,27,D)
- r(30,28,4,1,'b9555f');if(o.id===3||o.id===1){p(30,27,'a64c48');p(33,27,'a64c48');r(30,29,4,1,'f18178')};r(31,29,2,1,o.id===0||o.id===5?'b9555f':'f8898b')
- if(e===4)both(j=>{for(let k=0;k<8;k++){let x=j?49-k:14+k;r(x,22,1,1+k,'ab6158');r(x,22,1,k,S);if(k>=3)r(x,23,1,k-2,P)}})
+ if(expression===1){r(30,28,5,1,'985064');r(30,29,5,1,'ca6276');r(31,30,3,1,'f58e95')}
+ else if(expression===2){p(29,28,'b9555f');p(35,28,'b9555f');r(30,29,5,1,'b9555f')}
+ else if(expression===3){r(31,29,3,1,'b9555f')}
+ else if(expression===4){oval(32,29,2,2,'a64c5d');r(31,29,3,1,'ed9098')}
+ else if(expression===5||expression===6){r(31,28,3,1,'b9555f');p(30,29,'b9555f');p(34,29,'b9555f')}
+ else {r(30,28,4,1,'b9555f');if(o.id===3||o.id===1){p(30,27,'a64c48');p(33,27,'a64c48');r(30,29,4,1,'f18178')};r(31,29,2,1,o.id===0||o.id===5?'b9555f':'f8898b')}
  if(e===7)both(j=>{let x=j?45:19;oval(x,24,3,5,D);oval(x,24,2,4,C);r(x,22,1,4,Y)})
- if(e===1||e===5)both(j=>{for(let k=0;k<10;k++){let x=j?46:17;let b=e===5?Math.ceil((k+1)*.6):k+1;r(j?x-b:x,2+k,b+1,1,B);if(k>1)r(j?x-b+1:x+1,2+k,b-1,1,e===5?'a44365':H);if(k>3&&e===1)r(j?x-b+3:x+2,k+2,b-4,1,k===7?'ffd1b8':P)}})
+
  if(e===2)both(j=>{let dir=j?1:-1;for(let k=0;k<12;k++){let x=32+dir*(6+k),y=[10,7,5,4,4,5,6,7,8,9,10,10][k];oval(x,y,3,3,'ac8399')}for(let k=0;k<12;k++){let x=32+dir*(6+k),y=[10,7,5,4,4,5,6,7,8,9,10,10][k];oval(x,y,2,2,W)}for(let k=0;k<7;k++){let x=32+dir*(6+k),y=[10,8,7,6,6,7,8][k];r(x,y,1,2,'f7b9ba')}});if(e===3)both(j=>{let x=j?44:20,b=e===2?'b98699':'7d403c',f=e===2?W:'c27a45'
  oval(x,8,5,6,b);oval(x,8,4,5,f);oval(x,8,3,3,'854335');oval(x,9,3,2,'ed9a67');r(x-2,5,3,1,'ffd396')
  if(e===2){oval(x+(j?2:-2),10,5,5,'bd899c');oval(x+(j?2:-2),9,5,5,W);oval(x+(j?1:-1),7,3,4,W);r(x-(j?2:0),6,3,5,'ffbbbf');r(x-(j?2:0),10,3,1,'f391a8')}})

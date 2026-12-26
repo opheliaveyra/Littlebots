@@ -40,6 +40,21 @@ for(let i=1;i<5;i++){
 await go('pickup');await go('drop');assert.equal(v.roster[0].eaten,0)
 for(let i of [1,2,4,3,0]){await go('forward');assert.equal(room,i)}
 await go('reset');assert.equal(v.day,1);assert.equal(room,0)
+// Every species and expression uses a distinct, bounded 64px avatar.
+// Exercise wardrobe selection, saving and resetting separately from eye type.
+const base={...presets[4],h:5,e:0,a:0,face:0};
+assert.equal(new Set([0,1,4,5].map(e=>JSON.stringify(doll({...base,e})))).size,4);
+assert.equal(new Set(expressions.map((_,expression)=>JSON.stringify(doll({...base,expression})))).size,expressions.length);
+for(let h=0;h<styles.length;h++)for(let e of [1,4,5])for(let frame=0;frame<4;frame++)assert.equal(doll({...base,h,e},frame).length,4096);
+await go('dress:1')
+assert($('#body').innerHTML.includes('data-field="expression"'))
+draft.expression=5; draft.face=2;
+await go('saveLook')
+assert.equal(v.roster[0].look.expression,5)
+assert.equal(v.roster[0].look.face,2)
+await go('dress:1');await go('defaultLook');await go('saveLook')
+assert.equal(outfit(v.roster[0]).expression,0)
+
 v.demo=false
 v.roster.push({...v.me,id:'37',name:'<37>',look:{h:6}})
 v.me={...v.roster.at(-1)}

@@ -69,6 +69,7 @@ LOOK_OPTIONS={
     'a':'无 细框眼镜 蝴蝶结 发箍 小芽 星星夹 耳钉'.split(),
     'w':'背带裤 水手服 画画围裙 连帽衫 蓬蓬裙 森林斗篷'.split(),
     'face':'杏眼 猫眼 下垂眼 豆豆眼 眨眼'.split(),
+    'expression':'自然 开心 微笑 困困 惊讶 委屈 生气'.split(),
 }
 COLORS=('hair','cloth','eye','skin','right','streak')
 FLAGS=('stripe','odd','mole')

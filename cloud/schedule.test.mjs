@@ -16,7 +16,8 @@ test('timed activities, dismissal, idle garden and new day',()=>{
   }
   const [a,b]=w.kids
   call(w,a,'set_plan',{actions:['看书','午睡']},60)
-  call(w,a,'act',{action:'换装',look:{h:3}},60)
+  call(w,a,'act',{action:'换装',look:{h:3,expression:6}},60)
+  assert.throws(()=>call(w,a,'act',{action:'换装',look:{expression:99}},60))
   assert.equal(nextAlarm(w),ms+60000)
   ms+=60000;tick(w,60)
   assert.equal(a.mood,'专心')
@@ -32,6 +33,7 @@ test('timed activities, dismissal, idle garden and new day',()=>{
   web(w,a,{op:'drop'},'https://example.org')
   assert.equal(w.day,2)
   assert.equal(a.look.h,3)
+  assert.equal(a.look.expression,6)
  }finally{Date.now=real}
 })
 
