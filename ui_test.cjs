@@ -43,14 +43,30 @@ await go('reset');assert.equal(v.day,1);assert.equal(room,0)
 // Every species and expression uses a distinct, bounded 64px avatar.
 // Exercise wardrobe selection, saving and resetting separately from eye type.
 const base={...presets[4],h:5,e:0,a:0,face:0};
-assert.equal(new Set([0,1,4,5].map(e=>JSON.stringify(doll({...base,e})))).size,4);
+assert.equal(new Set(ears.map((_,e)=>JSON.stringify(doll({...base,e})))).size,ears.length);
+assert.equal(new Set(fields.face[1].map((_,face)=>JSON.stringify(doll({...base,face})))).size,5);
+assert.equal(ears[outfit({skin:'草莓机'}).e],'机械');
 assert.equal(new Set(expressions.map((_,expression)=>JSON.stringify(doll({...base,expression})))).size,expressions.length);
-for(let h=0;h<styles.length;h++)for(let e of [1,4,5])for(let frame=0;frame<4;frame++)assert.equal(doll({...base,h,e},frame).length,4096);
+for(let h=0;h<styles.length;h++)for(let e=0;e<ears.length;e++)for(let frame=0;frame<4;frame++)assert.equal(doll({...base,h,e},frame).length,4096);
+for(const e of [0,1,6,7]){
+ const combinations=new Set()
+ for(const halo of [false,true])for(const wings of [false,true]){
+  const layers={},pixels=doll({...base,e,halo,wings},0,layers)
+  assert.equal(!!layers.halo,halo)
+  assert.equal(!!layers.wings,wings)
+  assert(pixels.every((color,i)=>color===Object.values(layers).reduce((v,l)=>l[i]||v,null)))
+  combinations.add(JSON.stringify(pixels))
+ }
+ assert.equal(combinations.size,4)
+}
+assert.equal(JSON.stringify(doll({...base,e:6})),JSON.stringify(doll({...base,e:6,halo:true,wings:true})))
 await go('dress:1')
-assert($('#body').innerHTML.includes('data-field="expression"'))
-draft.expression=5; draft.face=2;
+for(const field of ['expression','halo','wings'])assert($('#body').innerHTML.includes('data-field="'+field+'"'))
+draft.halo=true;draft.wings=false
+draft.expression=9; draft.face=2;
 await go('saveLook')
-assert.equal(v.roster[0].look.expression,5)
+assert.equal(v.roster[0].look.expression,9)
+assert.equal(v.roster[0].look.halo,true);assert.equal(v.roster[0].look.wings,false)
 assert.equal(v.roster[0].look.face,2)
 await go('dress:1');await go('defaultLook');await go('saveLook')
 assert.equal(outfit(v.roster[0]).expression,0)

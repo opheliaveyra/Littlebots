@@ -4,11 +4,12 @@ const skins=['葡萄猫','云朵兔','草莓机','蜜糖熊']
 const positions=[15,38,61,84]
 const fields={h:['发型',styles],e:['种族',ears],w:['衣服',wear],a:['配饰',acc],face:['眼睛',['杏眼','猫眼','下垂眼','豆豆眼','眨眼']],expression:['表情',expressions]}
 const colors={hair:'发色',cloth:'衣服',skin:'肤色',eye:'瞳色',right:'另一眼',streak:'挑染色'}
-const flags={odd:'异瞳',stripe:'挑染',mole:'泪痣'}
+const flags={halo:'头饰 · 光环',wings:'背部配饰 · 翅膀',odd:'异瞳',stripe:'挑染',mole:'泪痣'}
 let focusKid='',toy=0,walking=0,draft,editing,baseLook
 function outfit(k){
  const i=Math.max(0,skins.indexOf(k.skin))
- return {...presets[i],...k.look}
+ const o={...presets[i],...k.look}
+ return {...o,...angelParts(o)}
 }
 function sprite(k){return pic(outfit(k),k.mood==='困困'?2:0).toDataURL()}
 function canDress(k){return k?.name && (v.demo||v.me?.id===k.id)}
@@ -71,6 +72,8 @@ function closet(){
 document.addEventListener('input',ev=>{
  const el=ev.target,key=el.dataset.field
  if(!key||!draft)return
+ // Changing species keeps both equipment choices, including legacy defaults.
+ if(key==='e')Object.assign(draft,angelParts(draft))
  draft[key]=el.type==='color'?el.value.slice(1):el.type==='checkbox'?el.checked:Number(el.value)
  const k=v.roster.find(k=>k.id===editing)
  $('#model').src=pic(outfit({...k,look:draft})).toDataURL()
