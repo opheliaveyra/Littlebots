@@ -34,3 +34,25 @@ test('timed activities, dismissal, idle garden and new day',()=>{
   assert.equal(a.look.h,3)
  }finally{Date.now=real}
 })
+
+test('revoked unreported enrollments free their numbers, including legacy counters',()=>{
+ const w=initial(),url='https://example.org'
+ const enroll=n=>{
+  const ticket=n.toString(16).padStart(64,'0')
+  const {number}=application(w,ticket,{op:'apply',text:'Test'},url)
+  web(w,null,{op:'approve',id:number},url)
+  return application(w,ticket,{op:'claim'},url)
+ }
+ const a=enroll(1),b=enroll(2)
+ web(w,null,{op:'revoke',id:a.id},url)
+ web(w,null,{op:'revoke',id:b.id},url)
+ w.nextNumber=3
+ assert.equal(web(w,null,{op:'view'},url).nextId,'1')
+ const c=enroll(3)
+ assert.equal(c.id,'1')
+ assert.notEqual(c.agent,a.agent)
+ assert.notEqual(c.parent,a.parent)
+ call(w,w.kids[0],'enter_garden',{name:'First'},60)
+ assert.throws(()=>web(w,null,{op:'revoke',id:'1'},url))
+ assert.equal(enroll(4).id,'2')
+})

@@ -36,7 +36,7 @@ async def test():
         assert (await web(admin))['nextId']=='1'
         assert 'error' in await web(admin,'issue')
         assert not (await web(admin))['roster']
-        async def enroll(n):
+        async def enroll(n,expected=None):
             receipt=f'{n:064x}'
             form=await web(receipt,'apply',text='nick'+str(n))
             assert (await web(receipt,'apply',text='repeat'))==form
@@ -49,7 +49,7 @@ async def test():
             assert (await web(receipt,'progress'))['state']=='approved'
             assert 'error' in await web('f'*64,'claim')
             cards=await web(receipt,'claim')
-            assert cards['id']==str(n)
+            assert cards['id']==str(n if expected is None else expected)
             assert 'error' in await web(receipt,'claim')
             assert 'applications' not in await web(cards['parent'])
             return cards
@@ -58,20 +58,30 @@ async def test():
         await web(admin,'reject',id=reject['number'])
         assert (await web('a'*64,'progress'))['state']=='rejected'
         assert 'error' in await web('a'*64,'claim')
+        test_a,test_b=await enroll(11,1),await enroll(12,2)
+        await web(admin,'revoke',id='1')
+        assert (await web(admin,'revoke',id='2'))['nextId']=='1'
         a,b=await enroll(1),await enroll(2)
+        assert 'error' in await web(test_a['parent'])
+        assert 'error' in await web(test_b['parent'])
         assert 'error' in await web(admin,'rotate',id='1')
         assert 'error' in await web(a['parent'],'rotate',id='2')
         pending,tail=await enroll(3),await enroll(4)
         print('PASS: application, review, private delivery and replay prevention')
         assert 'error' in await web(a['parent'],'revoke',id='3')
         result=await web(admin,'revoke',id='3')
-        assert result['nextId']=='5' and [k['id'] for k in result['roster']]==['1','2','4']
+        assert result['nextId']=='3' and [k['id'] for k in result['roster']]==['1','2','4']
         assert (await web(tail['parent']))['me']['id']=='4'
         assert 'error' in await web(pending['parent'])
         assert (await c.post('/mcp',json={},headers=hdr(pending['agent']))).status_code==401
-        assert (await web(admin,'revoke',id='4'))['nextId']=='5'
+        assert (await web(admin,'revoke',id='4'))['nextId']=='3'
         assert len((await web(admin))['roster'])==2
-        print('PASS: confirmed issue, stale preview, revoke, card invalidation and capacity')
+        reused=await enroll(5,3)
+        assert 'error' in await web(pending['parent'])
+        assert (await c.post('/mcp',json={},headers=hdr(pending['agent']))).status_code==401
+        assert (await web(reused['parent']))['me']['id']=='3'
+        assert (await web(admin,'revoke',id='3'))['nextId']=='3'
+        print('PASS: revoked numbers are reused; old credentials stay invalid')
         assert 'error' in await web(a['agent'])
         assert 'error' in await web(a['parent'],'issue')
         assert (await c.post('/mcp',headers=hdr(a['parent']))).status_code==401
@@ -138,7 +148,7 @@ async def test():
         p.terminate();p.wait(8);await boot()
         assert (await web(a['parent']))['me']['friends']['布丁']==1
         assert (await web(a['parent']))['me']['look']['h']==3
-        assert (await web(admin))['nextId']=='5'
+        assert (await web(admin))['nextId']=='3'
         await web(a['parent'],'rotate',id='1')
         assert 'error' in await web(a['parent'])
         assert (await c.post('/mcp',headers=hdr(a['agent']))).status_code==401

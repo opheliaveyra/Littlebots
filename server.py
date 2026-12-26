@@ -100,12 +100,14 @@ def keykid(w,token,role):
     h=digest(token)
     return next((k for k in w['kids'].values() if k[role]==h),None)
 def next_id(w):
-    return w['nextNumber'] if 'nextNumber' in w else max(map(int,w['kids']),default=0)+1
+    used=set(map(int,w['kids']))
+    n=1
+    while n in used:n+=1
+    return n
 def issue(w,k=None):
     if k is None:
         check(len(w['kids'])<CAPACITY,f'本园已到 {CAPACITY} 个学籍。可补发旧卡或由园长调整 GARDEN_CAPACITY。')
         i=str(next_id(w))
-        w['nextNumber']=int(i)+1
         k=dict(id=i,name='',grade='中班',skin=SKINS[(int(i)-1)%4],bag=BAGS[0],home='家长',here=False,room='家里',mood='期待',friends={},diary=[],art=[],stars=0,days=0,plan=[],due=0,letter=[],snack=0,last=0,active=0,done=[],gifts=[],reports=[])
         w['kids'][i]=k
     p,a=secrets.token_urlsafe(32),secrets.token_urlsafe(32)
@@ -298,7 +300,6 @@ def change(w,k,d):
         check(obj is not None,'没有该学号')
         if op=='revoke':
             check(not obj['name'] and not obj['here'] and not obj['days'],'只可撤销未报到的学籍')
-            w['nextNumber']=next_id(w)
             w['applications']=[r for r in w.get('applications',[]) if r.get('student')!=obj['id']]
             del w['kids'][obj['id']]
             w['seq']+=1
