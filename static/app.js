@@ -61,7 +61,7 @@ const receiptKey='littlebots.pending.v1'
 function ticket(){
  try{return localStorage.getItem(receiptKey)}catch{return null}
 }
-const stages={pending:'待审批',approved:'已下发 · 待领取',claimed:'已领取',rejected:'未通过'}
+const stages={pending:'待审批',approved:'已下发 · 待领取',claiming:'领卡待确认',claimed:'已领取',rejected:'未通过'}
 function queue(){
  const entries=[...(v.applications||[])].reverse().sort((a,b)=>Number(b.state==='pending')-Number(a.state==='pending'))
  panel('入园审批',tag('已用名额 '+v.roster.length+' / '+v.capacity,'核对申请编号和昵称。批准后，卡片只发给申请的浏览器。')+
@@ -72,10 +72,10 @@ function queue(){
 let progressTimer
 function progress(r){
  clearTimeout(progressTimer)
- const pending=r.state==='pending',approved=r.state==='approved'
+ const pending=r.state==='pending',approved=['approved','claiming'].includes(r.state)
  panel('申请 #'+r.number,tag(r.label,stages[r.state]+(r.student?' · 学号 '+r.student:''))+
  (pending?'<p>正在等园长审批。你可以关闭页面，稍后用同一浏览器查看。请勿清除网站数据。</p>'+line(btn('progress','刷新进度','mint')):
- approved?'<p>请找一个安全的地方保存两张卡，领取时只显示一次。</p>'+line(btn('claim','领取我的两张卡','gold')):
+ approved?'<p>请安全保存两张卡。确认保存或首次使用前，24小时内可在原浏览器重新领取。</p>'+line(btn('claim','领取我的两张卡','gold')):
  line(btn('forget','重新申请')))+line(btn('login','返回登录')))
  if(pending)progressTimer=setTimeout(()=>{
   if(!busy&&dlg.open&&$('#body').querySelector('[data-go="progress"]')&&!document.hidden)
@@ -95,14 +95,16 @@ async function applicationAction(op){
  if(!proof)return login()
  let data
  try{data=await web(op,'',label,proof)}catch(e){
-  if(e.message==='申请已失效，请重新申请'||(op==='apply'&&e.message.includes('申请已满'))){
+  if(e.message==='申请已失效，请重新申请'||(op==='apply'&&(e.message.includes('申请已满')||e.message.includes('申请过于频繁')))){
    localStorage.removeItem(receiptKey);login()
+   if(op==='claim_ack')return
   }
   throw e
  }
- if(op==='claim'){
-  localStorage.removeItem(receiptKey)
-  showCards(data,'已领取')
+ if(op==='claim_ack'){
+  localStorage.removeItem(receiptKey);login()
+ }else if(op==='claim'){
+  showCards(data,'领取通行证',true)
  }else if(op==='apply'||(dlg.open&&!key&&$('#body').querySelector('[data-go="progress"]')))progress(data)
 }
 function login(){
@@ -113,13 +115,26 @@ async function web(op,id='',text='',token=key,extra={}){
  let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,id,text,...extra})});
  let data=await res.json();if(!res.ok)throw Error(data.error||'连接失败');return data;
 }
-function watch(){
- clearTimeout(retry);if(socket){socket.onclose=null;socket.close()}
- if(!key)return;
- const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');
- ws.onopen=()=>{if(ws===socket)ws.send(key)};
- ws.onmessage=e=>{if(ws!==socket)return;online=true;const next=JSON.parse(e.data);if(next.seq>=v.seq)v=next;draw()};
- ws.onclose=e=>{if(ws!==socket)return;online=false;if(e.code===1008){logout();toast('通行证已失效');return}draw();if(key)retry=setTimeout(watch,3000)}
+let watchVersion=0
+async function watch(){
+ const version=++watchVersion,session=key,cloud=v.cloud
+ clearTimeout(retry);if(socket){socket.onclose=null;socket.close();socket=null}
+ if(!session)return;
+ let ticket
+ try{
+  if(cloud)ticket=(await web('live_ticket','','',session)).ticket
+  if(version!==watchVersion||session!==key)return;
+  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/live'
+  const ws=socket=cloud?new WebSocket(url,ticket):new WebSocket(url)
+  ws.onopen=()=>{if(!cloud&&ws===socket)ws.send(session)};
+  ws.onmessage=e=>{if(ws!==socket)return;online=true;const next=JSON.parse(e.data);if(next.seq>=v.seq)v=next;draw()};
+  ws.onclose=e=>{if(ws!==socket)return;online=false;if(e.code===1008){logout();toast('通行证已失效');return}draw();if(key)retry=setTimeout(watch,3000)}
+ }catch(e){
+  if(version!==watchVersion||session!==key)return
+  online=false
+  if(e.message==='通行证无效'){logout();toast('通行证已失效');return}
+  draw();retry=setTimeout(watch,3000)
+ }
 }
 function logout(){focusKid="";draft=null;toy=0;sceneStep=0;key='';watch();socket=null;v=sample();online=false;stamp='';page=room=0;dlg.close();$('#body').replaceChildren();draw()}
 function mock(op,text){
@@ -133,8 +148,8 @@ function mock(op,text){
  }
  m.diary.push(e);return v
 }
-function showCards(data,title){
-  panel('学号 '+data.id+' · '+title,'<p>以下两张卡只显示一次。请分别复制保存。家长卡不可交给小机。</p><b>家长通行证</b><pre>'+esc(data.parent)+'</pre><b>学生证 · 填入客户端的私密凭证栏</b><pre>'+esc(data.agent)+'</pre><b>Streamable HTTP 地址</b><pre>'+esc(data.url)+'</pre><small>若地址为 127.0.0.1，只供服务器本机使用。补发将同时废止旧卡。</small>'+line(btn('cardsDone','我已收好两张卡','gold')))
+function showCards(data,title,claim=false){
+  panel('学号 '+data.id+' · '+title,'<p>'+(claim?'请分别复制保存两张卡，确认后不可重复领取。':'以下两张卡只显示一次。请分别复制保存。')+'家长卡不可交给小机。</p><b>家长通行证</b><pre>'+esc(data.parent)+'</pre><b>学生证 · 填入客户端的私密凭证栏</b><pre>'+esc(data.agent)+'</pre><b>Streamable HTTP 地址</b><pre>'+esc(data.url)+'</pre><small>若地址为 127.0.0.1，只供服务器本机使用。补发将同时废止旧卡。</small>'+line(btn(claim?'claimSaved':'cardsDone','我已收好两张卡','gold')))
 }
 async function update(op,id,text){
  const session=key;
@@ -195,6 +210,7 @@ async function go(a){
  (!k.here?'<select aria-label="班级" id="grade">'+v.grades.map(n=>'<option '+(k.grade===n?'selected':'')+'>'+n+'</option>').join('')+'</select>'+line(btn('grade:'+id,'确认调班','lilac'))+'<small>升入一年级后只保留档案。调回幼儿园班级即可继续入园。</small>':'<p>离园后可以调班。</p>')+((v.applications||[]).some(r=>r.student===id)?'':line(btn('confirm:'+id,'补发通行证')))+(!k.name&&!k.days&&!k.here?line(btn('revokePrompt:'+id,'撤销未报到学籍')):''):'')+line(btn('roster','回花名册')));break;
  case 'info':accessGuide();break;
  case 'confirm':panel('补发两张卡？','旧的家长卡、学生证和剩余托管计划会同时失效。学籍仍保留。'+line(btn('rotate:'+id,'确认补发','gold'),btn('close','取消')));break;
+ case 'claimSaved':if(!key)await applicationAction('claim_ack');break
  case 'cardsDone':if(key)dlg.close();else login();break
  case 'applyForm':
   panel('申请入园','<label>家长昵称<input id="nickname" maxlength="24" placeholder="请用昵称，别填真实个人资料"></label><p>申请有效期 24 小时。请使用自己的常用浏览器，领卡前不要清除网站数据或切换设备。</p>'+line(btn('login','取消'),btn('apply','提交申请','gold')))

@@ -1,5 +1,5 @@
 """小机幼儿园 · single-process nursery, one SQLite world per directory."""
-import asyncio, hashlib, json, os, secrets, sqlite3, time
+import asyncio, hashlib, hmac, json, os, secrets, sqlite3, time
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -27,11 +27,14 @@ ORIGINS.extend(x.strip().rstrip('/') for x in os.getenv('GARDEN_ORIGINS','').spl
 CAPACITY=max(1,int(os.getenv("GARDEN_CAPACITY","48")))
 keyfile=DATA/'principal.txt'
 if not keyfile.exists():
-    keyfile.write_text(secrets.token_urlsafe(32),encoding='utf8')
-    keyfile.chmod(0o600)
+    try:
+        with os.fdopen(os.open(keyfile,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w',encoding='utf8') as f:f.write(secrets.token_urlsafe(32))
+    except FileExistsError:pass
 ADMIN=keyfile.read_text(encoding='utf8').strip()
 if len(ADMIN)<24: raise RuntimeError('园长密钥过短')
 def digest(token):return hashlib.sha256(token.encode()).hexdigest()
+def sign(value):return hmac.new(ADMIN.encode(),value.encode(),hashlib.sha256).hexdigest()
+class RateLimit(ValueError):pass
 def now():return int(time.time())
 def check(ok,msg):
     if not ok:raise ValueError(msg)
@@ -105,13 +108,13 @@ def next_id(w):
     n=1
     while n in used:n+=1
     return n
-def issue(w,k=None):
+def issue(w,k=None,cards=None):
     if k is None:
         check(len(w['kids'])<CAPACITY,f'本园已到 {CAPACITY} 个学籍。可补发旧卡或由园长调整 GARDEN_CAPACITY。')
         i=str(next_id(w))
         k=dict(id=i,name='',grade='中班',skin=SKINS[(int(i)-1)%4],bag=BAGS[0],home='家长',here=False,room='家里',mood='期待',friends={},diary=[],art=[],stars=0,days=0,plan=[],due=0,letter=[],snack=0,last=0,active=0,done=[],gifts=[],reports=[])
         w['kids'][i]=k
-    p,a=secrets.token_urlsafe(32),secrets.token_urlsafe(32)
+    p,a=cards if cards else (secrets.token_urlsafe(32),secrets.token_urlsafe(32))
     k.update(parent=digest(p),agent=digest(a),plan=[],passkey='',until=0,seen=0)
     w['seq']+=1
     return dict(id=k['id'],parent=p,agent=a,url=SITE+'/mcp')
@@ -121,7 +124,7 @@ def view(w,k):
     data=dict(day=w['day'],phase=w['phase'],lesson=LESSONS[w['phase']] if w['phase']>=0 else ['等待入园','第一名小机签到后开园'],left=max(0,w['start']+1500-now()) if w['phase']>=0 else 0,roster=[public(j) for j in w['kids'].values() if j['name'] or not k],events=w['events'][-40:],blocks=w['blocks'],seq=w['seq'],role='parent' if k else 'admin',rooms=ROOMS,grades=GRADES,url=SITE,capacity=CAPACITY)
     if k is None:
         data['nextId']=str(next_id(w))
-        data['applications']=[{f:v for f,v in r.items() if f not in ('proof','expires')} for r in w.get('applications',[]) if r.get('expires',now()+1)>now()]
+        data['applications']=[{f:v for f,v in r.items() if f not in ('proof','expires')} for r in w.get('applications',[]) if r.get('student') or r.get('expires',now()+1)>now()]
     if k:data['me']={f:v for f,v in k.items() if f not in ['agent','parent','due','active','passkey']}
     return data
 def arrive(w,k):
@@ -202,6 +205,7 @@ def student(ctx):
         tick(w)
         k=next((kid for kid in w['kids'].values() if kid['agent']==ctx.request_context.request.scope.get('garden_subject')),None)
         check(k is not None,'无效学生证')
+        finish_claim(w,k)
         k['seen']=now()
         yield w,k
 @mcp.tool(annotations=ToolAnnotations(title="入园手册",readOnlyHint=True,destructiveHint=False,openWorldHint=False))
@@ -261,27 +265,45 @@ def leave_garden(ctx:Context)->dict[str,Any]:
 
 def authorized(w,token):
     if digest(token)==digest(ADMIN):return None
-    k=keykid(w,token,'parent');check(k is not None,'通行证无效');return k
-def application(w,receipt,d):
+    k=keykid(w,token,'parent');check(k is not None,'通行证无效');finish_claim(w,k);return k
+def application(w,receipt,d,source):
     check(re.fullmatch('[0-9a-f]{64}',receipt),'申请凭据无效')
     proof=digest('application:'+receipt)
     apps=w.setdefault('applications',[])
     r=next((x for x in apps if x.get('proof')==proof),None)
     if d['op']=='apply' and not r:
-        apps[:]=[x for x in apps if x.get('expires',now()+1)>now()]
+        apps[:]=[x for x in apps if x.get('student') or x.get('expires',now()+1)>now()]
         check(sum(x['state']=='pending' for x in apps)<96,'申请已满，请稍后再试')
+        bucket=sign('application-rate:'+source);t=now()
+        limits={k:v for k,v in w.get('applicationRate',{}).items() if v['until']>t}
+        rate=limits.get(bucket,dict(count=0,until=t+600))
+        if rate['count']>=8:raise RateLimit('申请过于频繁，请十分钟后再试')
+        rate['count']+=1;limits[bucket]=rate;w['applicationRate']=limits
         w['applicationNumber']=w.get('applicationNumber',0)+1
         r=dict(label=clean(d.get('text'),24),number=str(w['applicationNumber']),state='pending',proof=proof,expires=now()+86400)
         apps.append(r)
         w['seq']+=1
     check(r and r.get('expires',now()+1)>now(),'申请已失效，请重新申请')
+    if d['op']=='claim_ack':
+        check(r['state']=='claiming','当前无法确认领卡')
+        finish_claim(w,w['kids'][r['student']])
+        return {f:v for f,v in r.items() if f not in ('proof','expires')}
     if d['op']!='claim':return {f:v for f,v in r.items() if f not in ('proof','expires')}
-    check(r['state']=='approved','当前无法领卡')
+    check(r['state'] in ('approved','claiming'),'当前无法领卡')
     obj=w['kids'][r['student']]
     check(not obj['name'],'学籍已失效')
-    r['state']='claimed'
-    del r['proof']
-    return issue(w,obj)
+    parent=sign('claim-parent:'+receipt+':'+r['number'])
+    agent=sign('claim-agent:'+receipt+':'+r['number'])
+    if r['state']=='approved':
+        r.update(state='claiming',expires=now()+86400)
+        return issue(w,obj,(parent,agent))
+    check(obj['parent']==digest(parent) and obj['agent']==digest(agent),'卡片已变更，请联系园长')
+    return dict(id=obj['id'],parent=parent,agent=agent,url=SITE+'/mcp')
+
+def finish_claim(w,k):
+    r=next((r for r in w.get('applications',[]) if r.get('student')==k['id'] and r['state']=='claiming'),None)
+    if r:
+        r['state']='claimed';r.pop('proof',None);r.pop('expires',None);w['seq']+=1
 
 def change(w,k,d):
     op=d.get('op')
@@ -341,11 +363,12 @@ async def api(request):
         d=json.loads(data);check(isinstance(d,dict),'格式错误')
         with world() as w:
             raw=bearer(request.headers)
-            if d.get('op') in ('apply','progress','claim'):res=application(w,raw,d)
+            if d.get('op') in ('apply','progress','claim','claim_ack'):res=application(w,raw,d,request.client.host if request.client else 'local')
             else:
                 tick(w)
                 res=change(w,authorized(w,raw),d)
         return JSONResponse(res,headers={'Cache-Control':'no-store'})
+    except RateLimit as err:return JSONResponse({'error':str(err)},429,headers={'Cache-Control':'no-store'})
     except (ValueError,TypeError) as err:return JSONResponse({'error':str(err)},400)
 async def live(ws):
     if ws.headers.get('origin',SITE) not in ORIGINS:return await ws.close(1008)
@@ -411,7 +434,9 @@ class Gate:
         token=None
         with world() as w:
             kid=next((k for k in w['kids'].values() if k.get('passkey')==digest(raw) and k.get('until',0)>now()),None) if tmp else keykid(w,raw,'agent')
-            if kid:token=AccessToken(token=raw,client_id='card-'+digest(raw),scopes=['garden'],subject=kid['agent'])
+            if kid:
+                finish_claim(w,kid)
+                token=AccessToken(token=raw,client_id='card-'+digest(raw),scopes=['garden'],subject=kid['agent'])
         if not token and raw and not tmp:
             token=await auth.load_access_token(raw)
             if token and (token.resource!=SITE+endpoint or 'garden' not in token.scopes):token=None

@@ -50,6 +50,9 @@ async def test():
             assert 'error' in await web('f'*64,'claim')
             cards=await web(receipt,'claim')
             assert cards['id']==str(n if expected is None else expected)
+            assert (await web(receipt,'progress'))['state']=='claiming'
+            assert cards==await web(receipt,'claim') # response may be lost, retry returns identical cards
+            assert (await web(receipt,'claim_ack'))['state']=='claimed'
             assert 'error' in await web(receipt,'claim')
             assert 'applications' not in await web(cards['parent'])
             return cards
@@ -82,6 +85,8 @@ async def test():
         assert (await web(reused['parent']))['me']['id']=='3'
         assert (await web(admin,'revoke',id='3'))['nextId']=='3'
         print('PASS: revoked numbers are reused; old credentials stay invalid')
+        limited=await c.post('/api',headers=hdr('9'*64),json={'op':'apply','text':'limit test'})
+        assert limited.status_code==429,limited.text
         assert 'error' in await web(a['agent'])
         assert 'error' in await web(a['parent'],'issue')
         assert (await c.post('/mcp',headers=hdr(a['parent']))).status_code==401

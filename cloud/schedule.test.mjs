@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {application,initial,web,call,tick,nextAlarm} from './game.mjs'
+import {application,initial,web,call,tick,nextAlarm,RateLimit} from './game.mjs'
 test('timed activities, dismissal, idle garden and new day',()=>{
  const real=Date.now
  let ms=1700000000000
@@ -9,9 +9,9 @@ test('timed activities, dismissal, idle garden and new day',()=>{
   const w=initial()
   for(const name of ['A','B']){
    const ticket=name.toLowerCase().repeat(64)
-   const {number}=application(w,ticket,{op:'apply',text:name})
+   const {number}=application(w,ticket,{op:'apply',text:name},'https://example.org','test-secret')
    web(w,null,{op:'approve',id:number},'https://example.org')
-   application(w,ticket,{op:'claim'},'https://example.org')
+   application(w,ticket,{op:'claim'},'https://example.org','test-secret')
    call(w,w.kids.at(-1),'enter_garden',{name},60)
   }
   const [a,b]=w.kids
@@ -41,9 +41,9 @@ test('revoked unreported enrollments free their numbers, including legacy counte
  const w=initial(),url='https://example.org'
  const enroll=n=>{
   const ticket=n.toString(16).padStart(64,'0')
-  const {number}=application(w,ticket,{op:'apply',text:'Test'},url)
+  const {number}=application(w,ticket,{op:'apply',text:'Test'},url,'test-secret')
   web(w,null,{op:'approve',id:number},url)
-  return application(w,ticket,{op:'claim'},url)
+  return application(w,ticket,{op:'claim'},url,'test-secret')
  }
  const a=enroll(1),b=enroll(2)
  web(w,null,{op:'revoke',id:a.id},url)
@@ -57,4 +57,39 @@ test('revoked unreported enrollments free their numbers, including legacy counte
  call(w,w.kids[0],'enter_garden',{name:'First'},60)
  assert.throws(()=>web(w,null,{op:'revoke',id:'1'},url))
  assert.equal(enroll(4).id,'2')
+})
+
+
+test('claim retries recover identical cards; confirmation and first use retire receipt',()=>{
+ const w=initial(),url='https://example.org',secret='test-secret'
+ const receipt=n=>n.toString(16).padStart(64,'0')
+ const op=(n,op,text='test')=>application(w,receipt(n),{op,text},url,secret,'client-a')
+ function approve(n){const {number}=op(n,'apply');web(w,null,{op:'approve',id:number},url)}
+ approve(1)
+ const cards=op(1,'claim')
+ assert.equal(op(1,'progress').state,'claiming')
+ assert.deepEqual(op(1,'claim'),cards)
+ assert.throws(()=>op(2,'claim'))
+ assert.ok(!JSON.stringify(w).includes(cards.parent))
+ assert.equal(op(1,'claim_ack').state,'claimed')
+ assert.throws(()=>op(1,'claim'))
+ approve(2);op(2,'claim')
+ web(w,w.kids[1],{op:'view'},url)
+ assert.throws(()=>op(2,'claim'))
+ approve(3);op(3,'claim');call(w,w.kids[2],'read_handbook',{},60)
+ assert.throws(()=>op(3,'claim'))
+})
+
+test('application limit counts new receipts only and expires; distinct sources remain independent',()=>{
+ const original=Date.now;let time=1700000000000;Date.now=()=>time
+ try{
+  const w=initial(),url='https://example.org',secret='test-secret'
+  const apply=(n,source='client-a')=>application(w,n.toString(16).padStart(64,'0'),{op:'apply',text:'test'},url,secret,source)
+  for(let i=1;i<=8;i++)apply(i)
+  assert.equal(apply(8).number,'8')
+  assert.throws(()=>apply(9),RateLimit)
+  assert.equal(apply(9,'client-b').number,'9')
+  time+=600000
+  assert.equal(apply(10).number,'10')
+ }finally{Date.now=original}
 })

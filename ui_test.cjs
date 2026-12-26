@@ -5,7 +5,8 @@ const scripts=[...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m=>
 const checks=`
 class El{constructor(){this.children=[]}append(...args){this.children.push(...args)}replaceChildren(...args){this.children=args}getContext(){return {fillRect(){}}}style={};toDataURL(){return 'data:'}click(){this.onclick?.()}}
 let els={},document={querySelector:k=>els[k]??=new El,createElement:()=>new El},localStorage={getItem(){return this.data},removeItem(){this.data=null},setItem(k,v){this.data=v}}
-const location={protocol:'file:'}
+const location={protocol:'file:',host:'localhost'}
+class WebSocket{constructor(url,protocol){this.url=url;this.protocol=protocol;this.messages=[]}send(m){this.messages.push(m)}close(){this.closed=true}}
 let intervals=[]
 function setInterval(fn){intervals.push(fn);return intervals.length}
 function clearInterval(){}
@@ -102,6 +103,7 @@ web=async(op,id)=>{
  if(op==='apply')return {state:'pending',number:'8',label:'parent'}
  if(op==='progress')return {state:'approved',student:'39',number:'8',label:'parent'}
  if(op==='claim')return {id:'39',agent:'testAgent',parent:'testParent',url:'test'}
+ if(op==='claim_ack')return {state:'claimed',student:'39',number:'8',label:'parent'}
  throw Error('unexpected request')
 }
 await go('queue')
@@ -135,7 +137,16 @@ assert($('#body').innerHTML.includes('查看申请进度'))
 await go('progress')
 assert($('#body').innerHTML.includes('领取我的两张卡'))
 await go('claim')
-assert(!ticket()&&$('#body').innerHTML.includes('testAgent'))
+assert(ticket()&&$('#body').innerHTML.includes('testAgent'))
+await go('close');await go('login');await go('progress');await go('claim')
+assert(ticket()&&$('#body').innerHTML.includes('testAgent'))
+await go('claimSaved')
+assert(!ticket())
+const shortTicket='lb.'+'a'.repeat(64)
+v={...sample(),demo:false,cloud:true,seq:10};key='parent-token';web=async (op,id,t,token)=>{assert.equal(op,'live_ticket');assert.equal(token,'parent-token');return {ticket:shortTicket}}
+await watch();assert.equal(socket.protocol,shortTicket);socket.onopen();assert.equal(socket.messages.length,0)
+const oldSocket=socket;logout();assert(oldSocket.closed)
+console.log('PASS: cloud realtime uses a short-lived ticket rather than a parent card')
 console.log('PASS: request, approve, revoke, reopen and claim')
 console.log('PASS: rooms, toys, wardrobe, schedule, pagination and roles')
 })()

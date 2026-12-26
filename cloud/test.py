@@ -24,6 +24,8 @@ with socket.socket() as s:
 url='http://127.0.0.1:'+str(port)
 
 def start():
+    if os.getenv('LITTLEBOTS_MINIFLARE_TEST')=='1':
+        return subprocess.Popen(['node','cloud/test-runtime.mjs',str(port),tmp,admin],stdout=subprocess.DEVNULL)
     return subprocess.Popen(['node','node_modules/wrangler/bin/wrangler.js','dev','--local','--port',str(port),
         '--persist-to',tmp,'--var','GARDEN_ADMIN:'+admin,'--var','PLAN_SECONDS:1','--show-interactive-dev-session=false'],
         env={**os.environ,'WRANGLER_SEND_METRICS':'false'},stdout=subprocess.DEVNULL)
@@ -44,6 +46,16 @@ async def test():
         await boot()
         assert (await c.get('/')).status_code==200
         assert (await c.get('/server.py')).status_code==404
+        live=url.replace('http','ws',1)+'/live'
+        async def rejected_ticket(ticket=None):
+            try:
+                async with websockets.connect(live,subprotocols=[ticket] if ticket else None,proxy=None,origin=url):
+                    raise AssertionError('invalid realtime ticket accepted')
+            except websockets.exceptions.InvalidStatus as err:
+                assert err.response.status_code==401,err
+        await rejected_ticket()
+        await rejected_ticket('lb.'+'0'*64)
+        print('PASS: realtime handshake refuses unauthenticated clients')
         async def web(key,op='view',**kw):
             r=await c.post('/api',headers=hdr(key),json=dict(op=op,**kw))
             return r.json()
@@ -64,6 +76,9 @@ async def test():
             assert 'error' in await web('f'*64,'claim')
             cards=await web(receipt,'claim')
             assert cards['id']==str(n if expected is None else expected)
+            assert (await web(receipt,'progress'))['state']=='claiming'
+            assert cards==await web(receipt,'claim') # response may be lost, retry returns identical cards
+            assert (await web(receipt,'claim_ack'))['state']=='claimed'
             assert 'error' in await web(receipt,'claim')
             assert 'applications' not in await web(cards['parent'])
             return cards
@@ -96,11 +111,21 @@ async def test():
         assert (await web(reused['parent']))['me']['id']=='3'
         assert (await web(admin,'revoke',id='3'))['nextId']=='3'
         print('PASS: revoked numbers are reused; old credentials stay invalid')
+        limited=await c.post('/api',headers=hdr('9'*64),json={'op':'apply','text':'limit test'})
+        assert limited.status_code==429,limited.text
         assert 'error' in await web(a['agent'])
         assert 'error' in await web(a['parent'],'issue')
         assert (await c.post('/mcp',json={},headers=hdr(a['parent']))).status_code==401
-        async with agent(a['agent']) as x,agent(b['agent']) as y,websockets.connect(url.replace('http:','ws:')+'/live',proxy=None,origin=url) as ws:
-            await ws.send(a['parent']);await ws.recv()
+        assert 'error' in await web(a['agent'],'live_ticket')
+        stale=(await web(a['parent'],'live_ticket'))['ticket']
+        await asyncio.sleep(10.2)
+        await rejected_ticket(stale)
+        ticket=(await web(a['parent'],'live_ticket'))['ticket']
+        async with agent(a['agent']) as x,agent(b['agent']) as y,websockets.connect(live,subprotocols=[ticket],proxy=None,origin=url) as ws:
+            first=json.loads(await ws.recv())
+            assert first['me']['id']==a['id']
+            await rejected_ticket(ticket)
+            print('PASS: realtime ticket expires and cannot be reused')
             await x('read_handbook')
             await x('enter_garden',name='Grape',home_name='家长')
             await y('enter_garden',name='布丁',skin='蜜糖熊')
