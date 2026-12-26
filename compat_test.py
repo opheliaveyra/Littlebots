@@ -31,8 +31,11 @@ async def check():
             assert res.is_success,res.text
             return res.json()
         admin=Path(tmp,'principal.txt').read_text().strip()
-        one=await post('issue',admin,id='1')
-        two=await post('issue',admin,id='2')
+        async def enroll(token):
+            form=await post('apply',token,text='test')
+            await post('approve',admin,id=form['number'])
+            return await post('claim',token)
+        one,two=await enroll('a'*64),await enroll('b'*64)
         token=one['agent']
         origin='https://frontend.example'
         pre=await c.options('/mcp',headers={'Origin':origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Authorization, MCP-Protocol-Version, Content-Type'})
@@ -125,7 +128,7 @@ async def check():
             assert (await exchange(data)).status_code==400
             t=refresh.json()['access_token']
             print('PASS DCR, PKCE, OAuth, refresh:',method,flush=True)
-        await post('rotate',admin,id='1')
+        await post('rotate',one['parent'],id='1')
         assert (await c.post('/mcp',headers=bearer(t))).status_code==401
         print('PASS invalidation after reissue')
 with tempfile.TemporaryDirectory() as tmp:

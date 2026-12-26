@@ -4,7 +4,7 @@ const read=file=>fs.readFileSync(__dirname+'/'+file,'utf8')
 const scripts=[...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m=>read(m[1]))
 const checks=`
 class El{constructor(){this.children=[]}append(...args){this.children.push(...args)}replaceChildren(...args){this.children=args}getContext(){return {fillRect(){}}}style={};toDataURL(){return 'data:'}click(){this.onclick?.()}}
-let els={},document={querySelector:k=>els[k]??=new El,createElement:()=>new El},localStorage={getItem(){return null},setItem(k,v){this.data=v}}
+let els={},document={querySelector:k=>els[k]??=new El,createElement:()=>new El},localStorage={getItem(){return this.data},removeItem(){this.data=null},setItem(k,v){this.data=v}}
 const location={protocol:'file:'}
 let intervals=[]
 function setInterval(fn){intervals.push(fn);return intervals.length}
@@ -63,34 +63,52 @@ assert.equal(page,1)
 assert(!canDress(v.roster.at(-1)))
 v.nextId='38';v.capacity=48;v.grades=['中班'];v.seq=1
 const calls=[]
+v.applications=[{number:'7',state:'pending',label:'<test>'}]
 web=async(op,id)=>{
  calls.push([op,id])
- if(op==='issue')return {id,agent:'test',parent:'test',url:'test'}
- if(op==='view')return {...v,nextId:'39',seq:2,roster:v.roster.concat({...v.roster[0],id:'38',name:'',days:0,here:false})}
+ if(op==='approve')return {...v,nextId:'39',seq:2,applications:[{number:'7',state:'approved',label:'<test>',student:'38'}],roster:v.roster.concat({...v.roster[0],id:'38',name:'',days:0,here:false})}
  if(op==='revoke')return {...v,seq:3,roster:v.roster.filter(x=>x.id!==id)}
+ if(op==='apply')return {state:'pending',number:'8',label:'parent'}
+ if(op==='progress')return {state:'approved',student:'39',number:'8',label:'parent'}
+ if(op==='claim')return {id:'39',agent:'testAgent',parent:'testParent',url:'test'}
  throw Error('unexpected request')
 }
-await go('issue')
-assert($('#body').innerHTML.includes('saveIssue:38'))
+await go('queue')
+assert($('#body').innerHTML.includes('&lt;test&gt;'))
+await go('review:7')
 await go('close')
 assert.equal(calls.length,0)
-await go('issue')
-await go('saveIssue:38')
-assert.deepEqual(calls[0],['issue','38'])
+await go('review:7')
+await go('approve:7')
+assert.deepEqual(calls[0],['approve','7'])
+assert(!$('#body').innerHTML.includes('家长通行证'))
 await go('kid:37')
 assert(!$('#body').innerHTML.includes('revokePrompt'))
 await go('kid:38')
 assert($('#body').innerHTML.includes('revokePrompt:38'))
 await go('revokePrompt:38')
 await go('close')
-assert.equal(calls.length,2)
+assert.equal(calls.length,1)
 await go('revokePrompt:38')
 await go('revoke:38')
 assert(!v.roster.some(x=>x.id==='38'))
-console.log('PASS: preview, cancel, save and revoke')
+await go('logout')
+await go('login')
+await go('applyForm')
+$('#nickname').value='parent'
+await go('apply')
+assert.equal(ticket().length,64)
+await go('close')
+await go('login')
+assert($('#body').innerHTML.includes('查看申请进度'))
+await go('progress')
+assert($('#body').innerHTML.includes('领取我的两张卡'))
+await go('claim')
+assert(!ticket()&&$('#body').innerHTML.includes('testAgent'))
+console.log('PASS: request, approve, revoke, reopen and claim')
 console.log('PASS: rooms, toys, wardrobe, schedule, pagination and roles')
 })()
 `
 vm.runInNewContext([checks,...scripts,scenarios].join('\n;\n'),{
- require,atob,console,setTimeout(){},clearTimeout(){}
+ require,atob,crypto:require("node:crypto").webcrypto,console,setTimeout(){},clearTimeout(){}
 }).catch(err=>{console.error(err.message);process.exitCode=1})

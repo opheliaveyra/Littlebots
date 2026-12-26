@@ -23,7 +23,10 @@ export function view(w,k,url){
  const v={cloud:true,url,seq:w.seq,day:w.day,phase:w.phase,lesson:LESSONS[w.phase]||['等待入园','第一名小机签到后开园'],
  left:w.phase<0?0:Math.max(0,w.start+1500-now()),role:k?'parent':'admin',capacity:48,rooms:ROOMS,grades:GRADES,
  roster:w.kids.filter(x=>x.name||!k).map(publicKid),blocks:w.blocks,events:w.events.slice(-40)}
- if(!k)v.nextId=String(nextId(w))
+ if(!k){
+  v.nextId=String(nextId(w))
+  v.applications=(w.applications||[]).filter(r=>r.state!=='pending'||r.expires>now()).map(({proof,expires,...r})=>r)
+ }
  if(k){
   const {parent,agent,due,active,...me}=k
   v.me=me
@@ -60,33 +63,72 @@ function dress(w,k,o,source){
  k.look=Object.keys(o).length?{...k.look,...o}:{}
  return note(w,k,'换装','换好了新造型。',source)
 }
+// Request numbers are public labels, never credentials.
+export function application(w,receipt,d,url){
+ check(/^[a-f0-9]{64}$/.test(receipt),'申请凭据无效')
+ const proof=hash('application:'+receipt)
+ const list=w.applications??=[]
+ const r=list.find(x=>x.proof===proof)
+ if(d.op==='apply'&&!r){
+  const label=clean(d.text,24)
+  w.applications=list.filter(x=>!x.expires||x.expires>now())
+  check(w.applications.filter(x=>x.state==='pending').length<96,'申请已满，请稍后再试')
+  const number=String(w.applicationNumber=(w.applicationNumber||0)+1)
+  const record={number,label,proof,state:'pending',expires:now()+86400}
+  w.applications.push(record)
+  w.seq++
+  return {number,label,state:'pending'}
+ }
+ check(r&&(!r.expires||r.expires>now()),'申请已失效，请重新申请')
+ const {number,label,state,student}=r
+ if(d.op!=='claim')return {number,label,state,student}
+ check(state==='approved','当前无法领卡')
+ const kid=w.kids.find(x=>x.id===student)
+ check(kid&&!kid.name,'学籍已失效')
+ r.state='claimed'
+ delete r.proof
+ return replaceCards(w,kid,url)
+}
+function replaceCards(w,x,url){
+ const agent=token(),parent=token()
+ Object.assign(x,{agent:hash(agent),parent:hash(parent),plan:[],due:0})
+ w.seq++
+ return {agent,parent,id:x.id,url:url+'/mcp'}
+}
 export function web(w,k,d,url){
  const {op,id,text}=d
  if(op==='view')return view(w,k,url)
  if(!k){
   let x=w.kids.find(a=>a.id===id)
-  if(op==='issue'){
+  if(op==='approve'||op==='reject'){
+   const r=w.applications?.find(x=>x.number===id)
+   check(r?.state==='pending'&&r.expires>now(),'申请已处理或过期')
+   if(op==='reject'){
+    r.state='rejected';r.expires=now()+86400;w.seq++
+    return view(w,null,url)
+   }
    check(w.kids.length<48,'本园已满')
    const n=nextId(w)
-   check(id===String(n),'请重新打开签发预览，核对最新学号')
+   r.state='approved';r.student=String(n);delete r.expires
    w.nextNumber=n+1
-   x={id,name:'',skin:SKINS[w.kids.length%4],bag:BAGS[0],grade:'中班',home:'家长',days:0,stars:0,
+   x={id:r.student,name:'',skin:SKINS[w.kids.length%4],bag:BAGS[0],grade:'中班',home:'家长',days:0,stars:0,
     here:false,room:'家里',toy:'',mood:'期待',look:{},friends:{},reports:[],art:[],diary:[],gifts:[],done:[],snack:0}
    w.kids.push(x)
+   replaceCards(w,x,url)
+   return view(w,null,url)
   }
   check(x,'没有该学号')
   if(op==='revoke'){
    check(!x.name&&!x.here&&!x.days,'只可撤销未报到的学籍')
+   w.applications=w.applications?.filter(r=>r.student!==id)
    w.nextNumber=nextId(w)
    w.kids.splice(w.kids.indexOf(x),1)
    w.seq++
    return view(w,null,url)
   }
-  if(op==='issue'||op==='rotate'){
-   const agent=token(),parent=token()
-   Object.assign(x,{agent:hash(agent),parent:hash(parent),plan:[],due:0})
-   w.seq++
-   return {agent,parent,id:x.id,url:url+'/mcp'}
+  if(op==='rotate'){
+   check(!w.applications?.some(r=>r.student===id),'申请制学籍仅限家长自行补发')
+   return replaceCards(w,x,url)
   }
   if(op==='grade'){
    check(!x.here&&GRADES.includes(text),'请离园后调班')
@@ -96,6 +138,7 @@ export function web(w,k,d,url){
    x.stars++;note(w,x,'奖励','收到一朵小红花！','园长')
   }
  }else{
+  if(op==='rotate'&&id===k.id)return replaceCards(w,k,url)
   check(k.name,'请小机先报到')
   if(op==='dress'){
    check(id===k.id,'只能给自家小机换装')

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {initial,web,call,tick,nextAlarm} from './game.mjs'
+import {application,initial,web,call,tick,nextAlarm} from './game.mjs'
 test('timed activities, dismissal, idle garden and new day',()=>{
  const real=Date.now
  let ms=1700000000000
@@ -8,7 +8,10 @@ test('timed activities, dismissal, idle garden and new day',()=>{
  try{
   const w=initial()
   for(const name of ['A','B']){
-   web(w,null,{op:'issue',id:String(w.kids.length+1)},'https://example.org')
+   const ticket=name.toLowerCase().repeat(64)
+   const {number}=application(w,ticket,{op:'apply',text:name})
+   web(w,null,{op:'approve',id:number},'https://example.org')
+   application(w,ticket,{op:'claim'},'https://example.org')
    call(w,w.kids.at(-1),'enter_garden',{name},60)
   }
   const [a,b]=w.kids

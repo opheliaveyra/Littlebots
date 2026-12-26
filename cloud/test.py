@@ -50,10 +50,33 @@ async def test():
         assert (await web(admin))['nextId']=='1'
         assert 'error' in await web(admin,'issue')
         assert not (await web(admin))['roster']
-        a,b=await web(admin,'issue',id='1'),await web(admin,'issue',id='2')
-        assert 'error' in await web(admin,'issue',id='2')
-        pending=await web(admin,'issue',id='3')
-        tail=await web(admin,'issue',id='4')
+        async def enroll(n):
+            receipt=f'{n:064x}'
+            form=await web(receipt,'apply',text='nick'+str(n))
+            assert (await web(receipt,'apply',text='repeat'))==form
+            number=form['number']
+            assert 'error' in await web(receipt,'claim')
+            assert 'error' in await web(receipt,'approve',id=number)
+            approved=await web(admin,'approve',id=number)
+            assert 'proof' not in str(approved) and 'agent' not in approved
+            assert 'error' in await web(admin,'approve',id=number)
+            assert (await web(receipt,'progress'))['state']=='approved'
+            assert 'error' in await web('f'*64,'claim')
+            cards=await web(receipt,'claim')
+            assert cards['id']==str(n)
+            assert 'error' in await web(receipt,'claim')
+            assert 'applications' not in await web(cards['parent'])
+            return cards
+        reject=await web('a'*64,'apply',text='decline')
+        assert not (await web(admin))['roster']
+        await web(admin,'reject',id=reject['number'])
+        assert (await web('a'*64,'progress'))['state']=='rejected'
+        assert 'error' in await web('a'*64,'claim')
+        a,b=await enroll(1),await enroll(2)
+        assert 'error' in await web(admin,'rotate',id='1')
+        assert 'error' in await web(a['parent'],'rotate',id='2')
+        pending,tail=await enroll(3),await enroll(4)
+        print('PASS: application, review, private delivery and replay prevention')
         assert 'error' in await web(a['parent'],'revoke',id='3')
         result=await web(admin,'revoke',id='3')
         assert result['nextId']=='5' and [k['id'] for k in result['roster']]==['1','2','4']
@@ -125,7 +148,7 @@ async def test():
         me=(await web(a['parent']))['me']
         assert me['look']['h']==3 and me['mood']=='专心' and not me['plan']
         assert (await web(admin))['nextId']=='5'
-        await web(admin,'rotate',id='1')
+        await web(a['parent'],'rotate',id='1')
         assert 'error' in await web(a['parent'])
         assert (await c.post('/mcp',json={},headers=hdr(a['agent']))).status_code==401
         print('PASS: unattended task, persistent state and card rotation')

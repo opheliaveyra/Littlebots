@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers'
-import {initial,hash,web,view,call,tools,tick,nextAlarm} from './game.mjs'
+import {application,initial,hash,web,view,call,tools,tick,nextAlarm} from './game.mjs'
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(error,status=400)=>json({error},status)
 const rpc=(id,result)=>json({jsonrpc:'2.0',id,result})
@@ -91,7 +91,8 @@ export class Garden extends DurableObject {
    pair[1].serializeAttachment({origin})
    return new Response(null,{status:101,webSocket:pair[0]})
   }
-  const key=hash(req.headers.get('Authorization')?.replace(/^Bearer +/i,'')||req.headers.get('X-API-Key')||'')
+  const rawToken=req.headers.get('Authorization')?.replace(/^Bearer +/i,'')||req.headers.get('X-API-Key')||''
+  const key=hash(rawToken)
   let d
   try{
    const raw=await req.text()
@@ -101,6 +102,13 @@ export class Garden extends DurableObject {
   }catch{return fail('格式错误')}
   // No awaits between reading the snapshot, validation and committing.
   const w=this.load(),api=pathname==='/api'
+  if(api&&['apply','progress','claim'].includes(d.op)){
+   let result
+   const seq=w.seq
+   try{result=application(w,rawToken,d,origin)}catch(e){return fail(e.message)}
+   if(w.seq!==seq)this.save(w)
+   return json(result)
+  }
   const k=api?this.authorize(w,key):w.kids.find(x=>x.agent===key)
   if(k===undefined)return fail('通行证无效',401)
   const before=w.seq

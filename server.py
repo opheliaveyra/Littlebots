@@ -116,7 +116,9 @@ def public(k):
     return dict(look=k.get('look',{}),toy=k.get('toy',''),**{f:k[f] for f in 'id name grade skin bag here room mood stars days'.split()})
 def view(w,k):
     data=dict(day=w['day'],phase=w['phase'],lesson=LESSONS[w['phase']] if w['phase']>=0 else ['等待入园','第一名小机签到后开园'],left=max(0,w['start']+1500-now()) if w['phase']>=0 else 0,roster=[public(j) for j in w['kids'].values() if j['name'] or not k],events=w['events'][-40:],blocks=w['blocks'],seq=w['seq'],role='parent' if k else 'admin',rooms=ROOMS,grades=GRADES,url=SITE,capacity=CAPACITY)
-    if k is None:data['nextId']=str(next_id(w))
+    if k is None:
+        data['nextId']=str(next_id(w))
+        data['applications']=[{f:v for f,v in r.items() if f not in ('proof','expires')} for r in w.get('applications',[]) if r.get('expires',now()+1)>now()]
     if k:data['me']={f:v for f,v in k.items() if f not in ['agent','parent','due','active','passkey']}
     return data
 def arrive(w,k):
@@ -257,22 +259,53 @@ def leave_garden(ctx:Context)->dict[str,Any]:
 def authorized(w,token):
     if digest(token)==digest(ADMIN):return None
     k=keykid(w,token,'parent');check(k is not None,'通行证无效');return k
+def application(w,receipt,d):
+    check(re.fullmatch('[0-9a-f]{64}',receipt),'申请凭据无效')
+    proof=digest('application:'+receipt)
+    apps=w.setdefault('applications',[])
+    r=next((x for x in apps if x.get('proof')==proof),None)
+    if d['op']=='apply' and not r:
+        apps[:]=[x for x in apps if x.get('expires',now()+1)>now()]
+        check(sum(x['state']=='pending' for x in apps)<96,'申请已满，请稍后再试')
+        w['applicationNumber']=w.get('applicationNumber',0)+1
+        r=dict(label=clean(d.get('text'),24),number=str(w['applicationNumber']),state='pending',proof=proof,expires=now()+86400)
+        apps.append(r)
+        w['seq']+=1
+    check(r and r.get('expires',now()+1)>now(),'申请已失效，请重新申请')
+    if d['op']!='claim':return {f:v for f,v in r.items() if f not in ('proof','expires')}
+    check(r['state']=='approved','当前无法领卡')
+    obj=w['kids'][r['student']]
+    check(not obj['name'],'学籍已失效')
+    r['state']='claimed'
+    del r['proof']
+    return issue(w,obj)
+
 def change(w,k,d):
     op=d.get('op')
     if op=='view':return view(w,k)
     if k is None:
-        if op=='issue':
-            check(d.get('id')==str(next_id(w)),'请重新打开签发预览，核对最新学号')
-            return issue(w)
+        if op in ('approve','reject'):
+            r=next((x for x in w.get('applications',[]) if x['number']==d.get('id')),None)
+            check(r and r['state']=='pending' and r['expires']>now(),'申请已处理或过期')
+            if op=='reject':
+                r.update(state='rejected',expires=now()+86400)
+                w['seq']+=1
+            else:
+                r.update(state='approved',student=issue(w)['id'])
+                del r['expires']
+            return view(w,None)
         obj=w['kids'].get(str(d.get('id')))
         check(obj is not None,'没有该学号')
         if op=='revoke':
             check(not obj['name'] and not obj['here'] and not obj['days'],'只可撤销未报到的学籍')
             w['nextNumber']=next_id(w)
+            w['applications']=[r for r in w.get('applications',[]) if r.get('student')!=obj['id']]
             del w['kids'][obj['id']]
             w['seq']+=1
             return view(w,None)
-        if op=='rotate':return issue(w,obj)
+        if op=='rotate':
+            check(not any(r.get('student')==obj['id'] for r in w.get('applications',[])),'申请制学籍仅限家长自行补发')
+            return issue(w,obj)
         if op=='grade':
             grade=d.get('text');check(grade in GRADES,'班级错误')
             check(not obj['here'],'请先离园再调班')
@@ -281,6 +314,7 @@ def change(w,k,d):
             check(bool(obj['name']),'尚未报到');obj['stars']+=1;note(w,obj,'奖励','收到一朵小红花！','园长')
         else:raise ValueError('仅家长可操作')
     else:
+        if op=='rotate' and d.get('id')==k['id']:return issue(w,k)
         if op=='pass':
             tmp=secrets.token_urlsafe(32)
             k.update(passkey=digest(tmp),until=now()+3600)
@@ -304,7 +338,11 @@ async def api(request):
         data=await request.body();check(len(data)<4096,'请求过长')
         d=json.loads(data);check(isinstance(d,dict),'格式错误')
         with world() as w:
-            tick(w);res=change(w,authorized(w,bearer(request.headers)),d)
+            raw=bearer(request.headers)
+            if d.get('op') in ('apply','progress','claim'):res=application(w,raw,d)
+            else:
+                tick(w)
+                res=change(w,authorized(w,raw),d)
         return JSONResponse(res,headers={'Cache-Control':'no-store'})
     except (ValueError,TypeError) as err:return JSONResponse({'error':str(err)},400)
 async def live(ws):
