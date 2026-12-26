@@ -10,7 +10,7 @@ def bearer(t):return {'Authorization':'Bearer '+t}
 async def session(io):
     async with io as (r,w,*rest),ClientSession(r,w) as ss:
         await ss.initialize()
-        assert len((await ss.list_tools()).tools)==7
+        assert len((await ss.list_tools()).tools)==8
         res=await ss.call_tool('read_handbook',{})
         assert not res.isError,res
         assert (res.structuredContent or json.loads(res.content[0].text))['identity']['id']=='1'
@@ -46,7 +46,7 @@ async def check():
             headers['MCP-Protocol-Version']=version
             await c.post('/mcp',headers=headers,json=dict(jsonrpc='2.0',method='notifications/initialized'))
             listed=await c.post('/mcp',headers=headers,json=dict(jsonrpc='2.0',id=2,method='tools/list'))
-            assert len(listed.json()['result']['tools'])==7
+            assert len(listed.json()['result']['tools'])==8
             call=await c.post('/mcp',headers=headers,json=dict(jsonrpc='2.0',id=3,method='tools/call',params={'name':'read_handbook','arguments':{}}))
             assert not call.json()['result']['isError']
             print('PASS protocol version handshake + list + call:',version,flush=True)
