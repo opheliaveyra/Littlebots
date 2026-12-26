@@ -1,0 +1,5 @@
+Roguelike pack by Kenney Vleugels, with help by Lynn Evers
+Creative Commons Zero (CC0) https://creativecommons.org/publicdomain/zero/1.0/
+Original source: https://kenney.nl/assets/roguelike-rpg-pack
+Source mirror: https://github.com/zuujis-cc0/opengameart-kenney-2d-art/tree/main/roguelikerpg-pack-1700-tiles/Roguelike%20pack
+The transparent spritesheet is reused unmodified. The Littlebots campus layout is original.

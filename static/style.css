@@ -119,3 +119,55 @@ button:focus-visible{outline:3px solid #6941c2;outline-offset:4px}
 .fields input[type=checkbox]{accent-color:#74469a}
 .bar button[data-go=prev],.bar button[data-go=next]{font: bold 24px/1 monospace;flex:0 0 44px}
 nav{gap:9px}
+
+/* Campus tour: a data-driven, scrolling 2D world, separate from live student state. */
+dialog:has(#campus-view){width:min(96vw,860px);max-height:94dvh;padding:14px}
+#campus-view{display:grid;gap:10px}
+#campus-view .campus-canvas{display:block;width:100%;height:auto;max-height:58dvh;object-fit:contain;image-rendering:pixelated;border:2px solid #765b48;background:#95bc47;touch-action:manipulation}
+#campus-view .campus-toolbar,#campus-view .campus-places{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+#campus-view .campus-toolbar button,#campus-view .campus-places button{font-size:13px;min-height:36px;padding:5px 8px;flex:1;min-width:76px}
+#campus-view .campus-places button{background:#e5f0d3}
+#campus-view .campus-directions{display:grid;grid-template-columns:repeat(4,minmax(36px,56px));justify-content:center;gap:10px}
+#campus-view .campus-directions button{font-size:20px;line-height:1;min-height:40px}
+#campus-view .campus-location,#campus-view .campus-hint{margin:0;font-size:13px;color:#765d79}
+#campus-view .campus-location{background:#fff9e7;padding:7px 10px;border:1px dashed #c3a989}
+@media(max-width:450px){main nav{flex-wrap:wrap}main nav button{min-width:70px}}
+
+/* Desktop is a genuine dashboard layout, not a blown-up phone screen. */
+@media (min-width:840px){
+ main{width:min(1180px,calc(100% - 48px));min-height:0;margin:28px auto;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);align-items:start;border:3px solid #483450;box-shadow:6px 6px #48345033}
+ #room,#feed{min-width:0}
+ #feed{min-height:100%;border-top:0;border-left:3px solid #483450;padding:24px 22px}
+ #feed nav{flex-wrap:wrap}
+ #feed nav button{min-width:84px}
+ .brand{padding-inline:22px}
+ .floor{border-radius:0}
+ dialog:has(#campus-view){width:min(95vw,1160px);max-height:94dvh;padding:20px}
+ #campus-view{grid-template-columns:minmax(0,1fr) 220px;gap:14px;align-items:start}
+ #campus-view .campus-hint{grid-column:1/-1;grid-row:1}
+ #campus-view .campus-canvas{grid-column:1;grid-row:2/6;max-height:68dvh}
+ #campus-view .campus-toolbar{grid-column:2;grid-row:2}
+ #campus-view .campus-directions{grid-column:2;grid-row:3}
+ #campus-view .campus-location{grid-column:2;grid-row:4}
+ #campus-view .campus-places{grid-column:2;grid-row:5;display:grid;grid-template-columns:1fr 1fr}
+ #campus-view small{grid-column:1/-1;grid-row:6}
+}
+#campus-view [hidden]{display:none!important}
+#campus-view .campus-canvas{touch-action:none}
+#campus-view .campus-student{font-size:13px;min-height:36px}
+@media(min-width:840px){
+ #campus-view .campus-canvas{grid-row:2/7}
+ #campus-view .campus-student{grid-column:2;grid-row:4}
+ #campus-view .campus-location{grid-column:2;grid-row:5}
+ #campus-view .campus-places{grid-column:2;grid-row:6}
+ #campus-view small{grid-row:7}
+}
+@media(min-width:840px){
+ #campus-view{grid-template-rows:auto auto auto auto auto 1fr auto}
+ #campus-view .campus-places{align-self:start}
+}
+@media(max-width:600px){
+ dialog:has(#campus-view){position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;box-shadow:none;padding:15px;overflow-y:auto}
+ #campus-view .campus-canvas{max-height:58dvh}
+ #campus-view .campus-toolbar button,#campus-view .campus-places button{min-height:42px}
+}
