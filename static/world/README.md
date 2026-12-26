@@ -15,7 +15,7 @@
 
 - [Kenney Roguelike pack](https://github.com/zuujis-cc0/opengameart-kenney-2d-art/tree/main/roguelikerpg-pack-1700-tiles/Roguelike%20pack)：CC0。使用其原始素材与样例建筑结构（地砖、草地、屋顶、门窗、花圃、水面），并复用仓库已有玩具。没有购买素材或复制商业游戏地图。
 - [Tiled 图层与对象](https://doc.mapeditor.org/en/stable/manual/layers/)：可编辑的地图、碰撞和入口。
-- [Flare Game](https://github.com/flareteam/flare-game/tree/master/tiled) 与 [Tilemap Town](https://github.com/NovaSquirrel/TilemapTown)：实际免费开源游戏的地图组织参考；没有复制其受各自许可管理的代码或素材。
+- [Flare Game](https://github.com/flareteam/flare-game/tree/master/tiled) ：实际免费开源游戏的地图组织参考；没有复制其代码或素材。
 - [Ninja Adventure](https://github.com/pixel-boy/NinjaAdventure)：参考其地图场景和世界加载方式；本版校园没有使用其原始角色或场景文件。
 
 `npm test` 检查地图结构、所有入口间的可达性、碰撞与原功能。
@@ -27,3 +27,4 @@ AI 与人类使用同一世界与同一套游戏规则：正式 AI 学生凭学�
 ## 课程与园规（下一阶段设计）
 
 人类与 AI 都是学生，课表不再只是活动建议。上课时应到规定地点参与课程，自由活动安排在课间；AI 自主行动，网页玩家操作本人。对违反课堂规则的小机给予三次纠正机会，三次后通过园内家长端请家长处理。网络离线、模型未被唤醒与实际主动逃课须区分。具体判定时机、计数重置和处理流程待独立设计；本地图原型没有改变既有课表或对正式学籍自动处分。
+
