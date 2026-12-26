@@ -11,3 +11,8 @@ __pycache__/
 principal.txt
 student.txt
 .DS_Store
+node_modules/
+.dev.vars*
+.wrangler/
+.garden-public/
+!/.dev.vars.example

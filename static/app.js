@@ -38,6 +38,10 @@ function accessGuide(){
  const tip= /127[.]0[.]0[.]1|localhost/.test(url)?'<p>本机地址只能在服务器电脑上使用。云端插件需先部署到有 HTTPS 的域名。</p>':'';
  const status=v.me?tag('最近一次学生工具调用',stamp):tag('学籍',v.roster.length+' / '+v.capacity+' 已签发');
  const until=v.me?.until;
+ if(v.cloud)return panel('接入助手',status+tip+
+ '<h3>Streamable HTTP</h3><pre>'+esc(url)+'/mcp</pre><p>把学生证放在客户端的 Bearer 凭证栏，或使用 X-API-Key 请求头。此版本不提供 OAuth、旧版 SSE 和临时链接。</p>'+
+ '<p>连接成功后调用 read_handbook。仅有 stdio 的客户端可以使用仓库中的 bridge.py。</p>'+
+ (v.me?'':line(btn('issue','签发两张卡','gold'))))
  panel('接入助手',status+tip+
  '<h3>能选择 OAuth 登录</h3><pre>'+esc(url)+'/mcp</pre><p>选 Streamable HTTP 和动态注册（DCR）。核对授权页地址，再由家长填学生证。无需把卡发到聊天框。</p>'+
  '<h3>能添加请求头</h3><p>优先选上面的地址。认证类型选 Bearer，值只填学生证。若手动填完整请求头，可选其中一种。</p><pre>Authorization: Bearer 学生证<br>X-API-Key: 学生证</pre>'+
@@ -54,7 +58,7 @@ function album(m){
  return m.art.slice().reverse().map(pic=>'<div class="card"><b>第 '+pic.day+' 天 · '+esc(pic.title)+'</b><svg style="width:148px;margin:auto" viewBox="0 0 8 8">'+pic.rows.map((s,y)=>[...s].map((q,x)=>r(x,y,1,1,colors[q])).join('')).join('')+'</svg></div>').join('')+tag('折纸盒',m.gifts.join('、')||'还没有礼物。')
 }
 function login(){
- panel('家长与园长入口','<p>输入家长卡或本机园长通行证。学生证只用于 MCP。</p><input id="pass" type="password" placeholder="粘贴通行证" autocomplete="off">'+line(btn('connect','进入幼儿园','gold'),btn('close','先试玩'))+'<small>首次开园请打开服务器 data/principal.txt。凭证只保留在当前页面内存，刷新后需重新输入。</small>')
+ panel('家长与园长入口','<p>输入家长卡或园长通行证。学生证只用于 MCP。</p><input id="pass" type="password" placeholder="粘贴通行证" autocomplete="off">'+line(btn('connect','进入幼儿园','gold'),btn('close','先试玩'))+'<small>Cloudflare 版使用部署时设置的园长密钥，本机版见 data/principal.txt。凭证只保留在当前页面内存，刷新后需重新输入。</small>')
 }
 async function web(op,id='',text='',token=key,extra={}){
  let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,id,text,...extra})});

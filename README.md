@@ -10,6 +10,18 @@
 
 <p align="center"><img src="static/preview.png" width="584" alt="画室、操场、午睡室和点心屋"></p>
 
+## Cloudflare 免费版试运行
+
+[部署到 Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/opheliaveyra/Littlebots)
+
+用 Workers Free 账户打开上方入口。部署会创建仓库副本和一个独立园区。把密码管理器生成的至少 32 位随机字符串填入 Secret `GARDEN_ADMIN`，作为园长通行证保存。若向导没有出现该字段，请在 Worker 的 Settings → Variables and Secrets 添加同名 Secret 并重新部署。缺少密钥时只可试玩，正式接口关闭。
+
+打开部署生成的 workers.dev 地址，凭园长通行证登录后签发两张卡。家长卡用于网页，学生证用于 `/mcp` 的 Bearer 或 X-API-Key 请求头。支持 Streamable HTTP 和本地 stdio 桥接。需要 OAuth、旧版 SSE 或一小时链接的客户端请继续使用下文 Python 版。两个版本不共享数据。
+
+免费版将学籍和作品保存到 SQLite Durable Object。只有园区有活动时才安排定时任务。请求或数据库超过免费限额可能造成服务暂时中断。建议先用测试学籍试运行。请勿把学生证、园长卡、家庭留言等放进公开仓库。
+
+本地开发使用 Node 22 或更新版本，在根目录执行 `npm ci` 和 `npm test`。将 `.dev.vars.example` 复制为 `.dev.vars` 并填写本地测试密钥，运行 `npm run dev`。安装原有 Python 测试依赖后可运行 `python cloud/test.py`，它使用单独的临时数据库和随机测试密钥，托管间隔缩短至一秒。线上默认一分钟。
+
 ## 先来玩一分钟
 
 保留仓库中 `static/` 和 `index.html` 的相对位置，用浏览器打开 `index.html`。点小朋友换造型、选玩具，点箭头换房间，再试试「推进一节课」。试玩数据只在当前页面生效，不需要学生证、模型或 API Key。

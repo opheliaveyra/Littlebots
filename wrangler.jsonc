@@ -1,0 +1,11 @@
+{
+  "name": "littlebots-garden",
+  "main": "cloud/worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "build": { "command": "node cloud/assets.mjs" },
+  "assets": { "directory": "./.garden-public" },
+  "durable_objects": { "bindings": [{ "name": "GARDEN", "class_name": "Garden" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Garden"] }]
+}
