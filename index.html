@@ -146,15 +146,15 @@ function watch(){
  if(!key)return;
  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');
  ws.onopen=()=>{if(ws===socket)ws.send(key)};
- ws.onmessage=e=>{if(ws!==socket)return;online=true;v=JSON.parse(e.data);draw()};
+ ws.onmessage=e=>{if(ws!==socket)return;online=true;const next=JSON.parse(e.data);if(next.seq>=v.seq)v=next;draw()};
  ws.onclose=e=>{if(ws!==socket)return;online=false;if(e.code===1008){logout();toast('通行证已失效');return}draw();if(key)retry=setTimeout(watch,3000)}
 }
 function logout(){sceneStep=0;key='';watch();socket=null;v=sample();online=false;stamp='';page=room=0;dlg.close();$('#body').replaceChildren();draw()}
 function mock(op,text){
  let m=v.me,f=v.roster[0],e={who:m.name,source:'示例',kind:'留言',day:v.day,msg:text};
- if(op==='send'){if(!text.trim())throw Error('先写一句话吧');e.source='家长 · 试玩'}
+ if(op==='send'){if(!text.trim())throw Error('先写一句话吧');e.source='家长 · 试玩';e.msg=text.trim()}
  if(op==='pickup'||op==='drop'){
-  m.here=f.here=op==='drop';m.room=f.room=m.here?'教室':'家里';
+  m.here=f.here=op==='drop';m.room=f.room=m.here?'教室':'家里';if(m.here)m.mood='开心';
   e.kind=m.here?'入园':'离园';e.msg=m.here?'背着小恐龙书包回来了！':'家长来接我了！';v.events.push(e);
   if(!m.here)m.reports.push({day:v.day,text:'美术作业已收好，和 布丁 分享了点心。'});
   else{sceneStep=0;v.day++;m.days++;f.days++;e.day=v.day;room=0;v.roster.forEach(q=>{q.room='教室';q.mood='开心'});v.lesson=sample().lesson;v.blocks=[]}
@@ -162,7 +162,9 @@ function mock(op,text){
  m.diary.push(e);return v
 }
 async function update(op,id,text){
+ const session=key;
  let data=v.demo?mock(op,text):await web(op,id,text);
+ if(session!==key)return;
  if(op==='pass'){
   v.me.until=data.until;
   panel('限时学生入口','<p>截止 '+esc(new Date(data.until*1000).toLocaleString())+'，只能在可信工具中使用。不要公开或发送截图。</p><b>Streamable HTTP</b><pre>'+esc(data.url)+'/mcp</pre><b>旧版 SSE</b><pre>'+esc(data.url)+'/sse</pre>'+line(btn('cancelpass','立即撤销'),btn('close','收好','gold')));return
@@ -170,7 +172,8 @@ async function update(op,id,text){
  if(['issue','rotate'].includes(op)){
   panel('学号 '+data.id+' · 请分别保管','<p>以下两张卡只显示一次。请分别复制保存。家长卡不可交给小机。</p><b>家长通行证</b><pre>'+esc(data.parent)+'</pre><b>学生证 · 填入客户端的私密凭证栏</b><pre>'+esc(data.agent)+'</pre><b>Streamable HTTP 地址</b><pre>'+esc(data.url)+'</pre><small>若地址为 127.0.0.1，只供服务器本机使用。补发将同时废止旧卡。</small>'+line(btn('close','我已分别保存','gold')));return
  }
- v=data;dlg.close();draw();toast(v.demo?'已在试玩中更新':'已更新')
+ if(v.demo || data.seq>=v.seq)v=data;
+ dlg.close();draw();toast(v.demo?'已在试玩中更新':'已更新')
 }
 async function go(a){
  const [op,id]=a.split(':'),m=v.me,k=v.roster.find(q=>q.id===id),admin=v.role==='admin';
