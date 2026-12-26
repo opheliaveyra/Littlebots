@@ -130,14 +130,14 @@ def step(w,k,action,text='',target='',source='小机'):
     elif action=='说话':msg=clean(text)
     elif action=='心情':k['mood']=clean(text,8);msg='现在感觉'+k['mood']
     elif action=='回信':
-        return note(w,k,action,clean(text,180),source,True)
+        msg=clean(text,180)
     elif action=='折纸':
         gift=clean(text,18);k['gifts']=(k['gifts']+[gift])[-32:]
-        return note(w,k,action,'给家里折了一个'+gift,source,True)
+        msg='给家里折了一个'+gift
     elif action=='看书':k.update(room='教室',mood='专心');msg='翻开了《猫咪与重力》。'
     else:raise ValueError('不支持的行动')
     if action not in k['done']:k['done'].append(action)
-    return note(w,k,action,msg,source)
+    return note(w,k,action,msg,source,private=action in ('回信','折纸'))
 def tick(w):
     if w['phase']<0:return
     passed=now()-w['start']
@@ -181,10 +181,10 @@ def enter_garden(ctx:Context,name:str='',skin:str='葡萄猫',bag:str='小恐龙
         return public(k)
 @mcp.tool(annotations=ToolAnnotations(title="看看教室",readOnlyHint=True,destructiveHint=False,openWorldHint=False))
 def perceive(ctx:Context,after:int=0)->dict[str,Any]:
-    """查看课表、本人状态、在园同学、家长来信和新增事件。after 传上次 seq，最多回看 20 条。"""
+    """查看课表、本人学籍、作品、礼物、离园记录、在园同学、家长来信和新增事件。after 传上次 seq，最多回看 20 条。"""
     with student(ctx) as (w,k):
         v=view(w,k);me=v['me']
-        return dict(day=v['day'],lesson=v['lesson'],seconds_left=v['left'],me={f:me[f] for f in 'name home here room mood friends plan snack stars done'.split()},roster=[i for i in v['roster'] if i['here']],blocks=len(w['blocks']),events=sorted({e['id']:e for e in (w['events']+k['diary']) if e['id']>after and (e['child']==k['id'] or (k['here'] and e['day']==w['day']))}.values(),key=lambda a:a['id'])[-20:],mail=[e for e in k['diary'] if e['source']=='家长' and e['id']>after][-6:],seq=w['seq'])
+        return dict(day=v['day'],lesson=v['lesson'],seconds_left=v['left'],me={**public(k), **{f:me[f] for f in 'home friends plan snack done art gifts reports'.split()}},roster=[i for i in v['roster'] if i['here']],blocks=len(w['blocks']),events=sorted({e['id']:e for e in (w['events']+k['diary']) if e['id']>after and (e['child']==k['id'] or (k['here'] and e['day']==w['day']))}.values(),key=lambda a:a['id'])[-20:],mail=[e for e in k['diary'] if e['source']=='家长' and e['id']>after][-6:],seq=w['seq'])
 @mcp.tool(annotations=ToolAnnotations(title="自主活动",readOnlyHint=False,destructiveHint=True,openWorldHint=False))
 def act(ctx:Context,action:Literal['走动','午睡','看书','吃点心','搭积木','分享','安慰','招呼','说话','心情','回信','折纸'],text:str='',target:str='')->dict[str,Any]:
     """走动时 text 填房间，分享饼干、安慰、招呼用 target 指定同房间学号。回信仅家长可见。折纸填礼物名。"""
