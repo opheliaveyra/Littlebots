@@ -82,6 +82,11 @@ function doll(o,frame=0,layers=null){
  r(30,29,4,3,s)
  if(h===19){oval(32,20,11,12,'a46158');oval(32,20,10,11,S);oval(29,13,4,1,mix(S,W,.5))}
  oval(32,22,10,10,'a75751');oval(32,22,10,9,s);oval(32,22,9,9,S);oval(32,24,8,6,mix(S,W,.29))
+ // The hair atlas is centered at 31.5. Bridge the cheek to its inner outline.
+ for(let y=23;y<=31;y++){
+  const edge=32-Math.round(10*Math.sqrt(1-((y-22)/10.3)**2))
+  p(edge-1,y,y<28?s:'a75751')
+ }
  layer='hairFront'
  hair(false)
  layer='ears'
