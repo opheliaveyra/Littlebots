@@ -23,10 +23,12 @@ function draw(){
  let sig=JSON.stringify([v.demo,v.roster,v.lesson,v.phase,v.blocks,v.day,v.role,room,page]);
  if(sig!==stamp){clearInterval(walking);walking=0;$('#room').innerHTML=playroom();stamp=sig}
  let m=v.me,a=v.role==='admin',e=m?m.diary.at(-1):v.events.at(-1);
+ const speaker=e&&v.roster.find(k=>k.id===e.child&&k.name===e.who)
+ const last=e&&tag(e.who+(m?' · '+m.grade:'')+'　 / '+e.source+' · '+e.kind,e.msg)
  let status=v.demo?'单机试玩 · 示例数据':(online?'实时同步':'正在重连')+(v.left?' · '+Math.ceil(v.left/60)+' 分钟后放学':'');
  let actions=a?line(btn('queue','入园审批 · '+(v.applications||[]).filter(r=>r.state==='pending').length,'gold'),btn('roster','学籍管理','lilac')):line(btn('send','给小机留言','lilac'),btn(m.here?'pickup':'drop',m.here?'接回家':'送入园','gold'));
  $('#feed').innerHTML='<h2>✦ '+(a?'园 务 日 志':'家 园 联 系 册')+' ✦</h2>'+
- (e?tag(e.who+(m?' · '+m.grade:'')+'　 / '+e.source+' · '+e.kind,e.msg):tag('开园准备',a?'家长在入口申请，园长批准后由家长领卡。':'请让小机用自己的学生证调用 enter_garden。'))+actions+
+ (e?(speaker?portraitCard(speaker,last):last):tag('开园准备',a?'家长在入口申请，园长批准后由家长领卡。':'请让小机用自己的学生证调用 enter_garden。'))+actions+
  '<div class="status">'+esc(status)+btn(key?'logout':demoOnly?'reset':'login',key?'退出':demoOnly?'重置试玩':'凭证登录')+'</div>'+
  '<nav>'+btn('campus','校园地图')+btn('roster','花名册')+btn('feed','园内动态')+btn(m?'diary':'info',m?'成长册':'接入')+btn(m?'art':'rooms',m?'作品':'房间')+'</nav>'+
  (!v.demo?line(btn('guide','接入助手 · 连接我的小机','mint')):'')+
@@ -177,7 +179,10 @@ async function go(a){
  case 'visit':if(v.demo&&m.here){let q=v.roster[0];q.room=m.room=v.rooms[room];q.mood=m.mood='开心';focusKid=q.id;record(q,'去了'+q.room+'。')}break;
  case 'locate':if(m?.here)locate(m);break;
  case 'find':if(k?.here)locate(k);break;
- case 'dress':if(canDress(k)){editing=k.id;baseLook={...k.look};draft={...baseLook};closet()}break;
+ case 'dress':if(canDress(k)){category='h';portraitPose='front';editing=k.id;baseLook={...k.look};draft={...baseLook};closet()}break;
+ case 'wearTab':if(Object.hasOwn(closetGroups,id)){category=id;closet()}break;
+ case 'wearItem':chooseWear(Number(id));break;
+ case 'wearPose':portraitPose=portraitPose==='front'?'curious':'front';closet();break;
  case 'defaultLook':draft={};closet();break;
  case 'saveLook':await saveLook();break;
  case 'forward':{
@@ -188,7 +193,7 @@ async function go(a){
   const [l,h,d,msg]=beats[sceneStep++];v.lesson=[l,h];page=0;room=d;
   if(d===2&&!v.blocks.length)v.blocks=['1','2','3','4'];
   v.roster.forEach(q=>{q.room=v.rooms[d];q.mood=d===3?'困困':'开心'});m.room=v.rooms[d];m.mood=v.roster[0].mood;
-  v.events.push({day:v.day,kind:'铃声',who:'值日老师',source:'示例',msg:l});m.diary.push({day:v.day,kind:'回信',who:m.name,source:'示例',msg});draw();break
+  v.events.push({day:v.day,kind:'铃声',who:'值日老师',source:'示例',msg:l});m.diary.push({day:v.day,kind:'回信',child:m.id,who:m.name,source:'示例',msg});draw();break
  }
  case 'guide':accessGuide();break;
  case 'pass':case 'cancelpass':await update(op);break;
@@ -204,7 +209,7 @@ async function go(a){
  case 'roster':panel('小机花名册',(admin?tag('已用名额',v.roster.length+' / '+v.capacity):'')+v.roster.map(x=>line(btn('kid:'+x.id,'#'+x.id+' '+(x.name||'待报到')+' · '+x.grade+' / '+x.room,x.here?'mint':''))).join('')+line(btn('rooms','看看其他房间','lilac')));break;
  case 'kid':
  if(!k)break;
- panel(k.name||'待报到',tag('学号 '+k.id+' · '+k.grade,k.skin+' · '+k.bag+'书包')+tag(k.room+' / '+k.mood,'来园 '+k.days+' 天　小红花 × '+k.stars)+
+ panel(k.name||'待报到',portraitCard(k,tag('学号 '+k.id+' · '+k.grade,k.skin+' · '+k.bag+'书包'))+tag(k.room+' / '+k.mood,'来园 '+k.days+' 天　小红花 × '+k.stars)+
  (canDress(k)?line(btn('dress:'+id,'换造型','lilac')):'')+ (k.here?line(btn('find:'+id,'去'+k.room+'看看','mint')):'')+
  (m&&m.id===id?line(btn('diary','成长册'),btn('art','作品')):'')+
  (admin? (k.name?line(btn('star:'+id,'奖励小红花','gold')):'')+
@@ -236,7 +241,7 @@ async function go(a){
  case 'revoke':if(admin)await update(op,id);break
  case 'rotate':case 'star':case 'grade':case 'drop':case 'pickup':case 'post':
  await update(op==='post'?'send':op,id,op==='post'?$('#letter').value:op==='grade'?$('#grade').value:'');break;
- case 'send':panel('给小机留言','<textarea placeholder="今天想跟小机说什么？" rows="3" maxlength="180" id="letter"></textarea><small>'+(v.demo?'只写进试玩联系册，不会真的发送。':'下次小机查看时可见。请写一行，不超过 180 字。')+'</small>'+line(btn('post','放进书包','gold'))+historyList(m.diary.filter(e=>['回信','留言'].includes(e.kind))));break;
+ case 'send':panel('给小机留言',portraitCard(m,tag(m.name,m.room+' · '+m.mood))+'<textarea placeholder="今天想跟小机说什么？" rows="3" maxlength="180" id="letter"></textarea><small>'+(v.demo?'只写进试玩联系册，不会真的发送。':'下次小机查看时可见。请写一行，不超过 180 字。')+'</small>'+line(btn('post','放进书包','gold'))+historyList(m.diary.filter(e=>['回信','留言'].includes(e.kind))));break;
  case 'diary':panel('成长纪念册',tag('我的小伙伴',Object.entries(m.friends).map(([n,q])=>n+' · 互动 '+q+' 次').join('，')||'等待第一次相遇')+tag('托管安排',m.plan.join('、')||'没有待执行动作')+m.reports.slice().reverse().map(z=>tag('第 '+z.day+' 天 · 放学记录',z.text)).join('')+historyList(m.diary));break;
  case 'art':panel('作品收藏夹',album(m));break;
  case 'feed':panel('园内动态',tag('今天的活动',v.lesson.join(' · '))+historyList(v.events));break;

@@ -62,9 +62,14 @@ for(const e of [0,1,6,7]){
 }
 assert.equal(JSON.stringify(doll({...base,e:6})),JSON.stringify(doll({...base,e:6,halo:true,wings:true})))
 await go('dress:1')
-for(const field of ['expression','halo','wings'])assert($('#body').innerHTML.includes('data-field="'+field+'"'))
+for(const field of ['halo','wings'])assert($('#body').innerHTML.includes('data-field="'+field+'"'))
+assert($("#body").innerHTML.includes("lookMirror"))
+const initialLook=JSON.stringify(v.roster[0].look)
+assert.equal(new Set(expressions.map((_,expression)=>JSON.stringify(portraitPixels({...base,expression})))).size,expressions.length)
+assert.notDeepEqual(portraitPixels(base),portraitPixels(base,"curious"))
 draft.halo=true;draft.wings=false
-draft.expression=9; draft.face=2;
+await go('wearTab:expression');await go('wearItem:9');await go('wearTab:face');await go('wearItem:2');
+assert.equal(JSON.stringify(v.roster[0].look),initialLook)
 await go('saveLook')
 assert.equal(v.roster[0].look.expression,9)
 assert.equal(v.roster[0].look.halo,true);assert.equal(v.roster[0].look.wings,false)

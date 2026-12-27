@@ -38,3 +38,20 @@ test('AI path is derived only from roster decisions and never mutates the roster
  assert.equal(m.at(actor.cell).id,2);assert.equal(JSON.stringify(roster),before)
  roster[0].here=false;tracker.sync(roster,rooms);assert.equal(tracker.actors.size,0)
 })
+test('toy interaction stops next to each prop, without crossing walls',()=>{
+ const {toyRoute}=require('./static/campus.js'),map=new CampusMap(data)
+ for(const p of map.props){
+  const path=toyRoute(map,map.spawn,p)
+  assert(path?.length)
+  for(const cell of path)assert(map.walkable(cell.x,cell.y))
+  assert.equal(toyRoute(map,path.at(-1),p).length,0)
+ }
+})
+test('run speed applies at step boundary and jumping is visual only',()=>{
+ const {jumpHeight}=require('./static/campus.js')
+ const a={running:true,cell:{x:1,y:1},route:[{x:2,y:1}],jumped:0}
+ advanceCampusActor(a,0);a.running=false;advanceCampusActor(a,75)
+ assert.equal(a.cell.x,2)
+ assert.deepEqual([0,240,480].map(t=>jumpHeight(a,t)),[0,12,0])
+ assert.deepEqual(a.cell,{x:2,y:1})
+})

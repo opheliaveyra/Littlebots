@@ -62,16 +62,29 @@ class CampusTracker {
   this.ready=true
  }
 }
+// Tiled object coordinates use the bottom left of a prop. Stand beside it.
+function toyRoute(map,from,prop){
+ const x=prop.x/map.t,y=prop.y/map.t,w=prop.width/map.t,h=prop.height/map.t
+ const edges=[]
+ for(let i=0;i<w;i++)edges.push({x:x+i,y},{x:x+i,y:y-h-1})
+ for(let i=0;i<h;i++)edges.push({x:x-1,y:y-i-1},{x:x+w,y:y-i-1})
+ return edges.map(p=>map.route(from,p)).filter(Boolean).sort((a,b)=>a.length-b.length)[0]
+}
+function jumpHeight(a,t){
+ if(a.jumped==null)return 0
+ const f=Math.max(0,Math.min(1,(t-a.jumped)/480))
+ return Math.round(48*f*(1-f))
+}
 function advanceCampusActor(a,t){
  if(!a.motion&&a.route.length){
-  const next=a.route.shift();a.motion={from:{...a.cell},to:next,start:t};a.flip=next.x<a.cell.x?true:next.x>a.cell.x?false:a.flip
+  const next=a.route.shift();a.motion={from:{...a.cell},to:next,start:t,duration:a.running?75:125};a.flip=next.x<a.cell.x?true:next.x>a.cell.x?false:a.flip
  }
  if(!a.motion)return
- const m=a.motion,f=Math.min(1,(t-m.start)/125)
+ const m=a.motion,f=Math.min(1,(t-m.start)/m.duration)
  a.shown={x:m.from.x+(m.to.x-m.from.x)*f,y:m.from.y+(m.to.y-m.from.y)*f}
  if(f===1){a.cell={...m.to};a.shown={...a.cell};a.motion=null}
 }
-if(typeof module!=='undefined')module.exports={CampusMap,CampusTracker,advanceCampusActor}
+if(typeof module!=='undefined')module.exports={CampusMap,CampusTracker,advanceCampusActor,toyRoute,jumpHeight}
 
 let campusLoad,campusHumanPosition,campusStop=()=>{}
 async function loadCampus(){
@@ -109,6 +122,8 @@ async function openCampus(){
  for(const [label,dx,dy] of [['↑',0,-1],['←',-1,0],['↓',0,1],['→',1,0]]){
   const b=campusButton(label);b.setAttribute('aria-label',({'↑':'向上','←':'向左','↓':'向下','→':'向右'})[label]);b.addEventListener('click',()=>humanStep(dx,dy));controls.append(b)
  }
+ const run=campusButton('跑步'),jump=campusButton('跳跃'),react=campusButton('表情')
+ controls.append(run,jump,react)
  const places=document.createElement('div');places.className='campus-places'
  for(const p of model.portals.sort((a,b)=>a.id-b.id)){
   const b=campusButton(p.name);b.addEventListener('click',()=>selectPlace(p));places.append(b)
@@ -144,8 +159,28 @@ async function openCampus(){
  const tracker=new CampusTracker(model),cache=new Map()
  tracker.sync(v.roster,v.rooms)
  const start=campusHumanPosition&&model.walkable(campusHumanPosition.x,campusHumanPosition.y)?campusHumanPosition:model.spawn
- const human={kid:{...sample().me,name:'人类试玩'},cell:{...start},shown:{...start},route:[],motion:null,flip:false}
+ const human={kid:{...(v.me||sample().me),name:'人类试玩'},cell:{...start},shown:{...start},route:[],motion:null,flip:false}
  let mode='observe',following=v.me?.here?v.me.id:null,selected=null,camera={x:0,y:0},closed=false,raf=0,syncTimer=0,width=W
+ const now=()=>performance.now()
+ function pop(a,text,time=1350){a.bubble=text;a.until=now()+time;wake()}
+ function hop(){
+  if(mode!=='human'||now()<(human.jumped??-500)+480)return
+  human.jumped=now();wake()
+ }
+ let reaction=0
+ run.setAttribute('aria-pressed','false')
+ run.onclick=()=>{
+  human.running=!human.running
+  run.setAttribute('aria-pressed',String(human.running))
+  run.textContent=human.running?'走路':'跑步'
+  pop(human,human.running?'快跑！':'慢走')
+ }
+ jump.onclick=hop
+ react.onclick=()=>pop(human,['开心','好奇','惊讶','困困'][reaction++%4])
+ function arrive(){
+  if(human.toy){human.toy=null;hop();pop(human,'好玩！');updateStatus('摸了摸玩具，开心地跳了起来。')}
+  else {const door=model.at(human.cell);if(door)pop(human,'到了！');updateStatus()}
+ }
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
  function setWidth(w){
   width=Math.round(clamp(w,Math.min(256,W),W))
@@ -162,14 +197,15 @@ async function openCampus(){
   const k=a.kid,signature=JSON.stringify([k.skin,k.look])
   let frames=cache.get(signature)
   if(!frames){frames=[0,1,2,3].map(frame=>pic(outfit(k),frame));cache.set(signature,frames)}
-  return frames[a.motion?[1,0,3,0][Math.floor(t/90)%4]:0]
+  return frames[jumpHeight(a,t)>3?1:a.motion?[1,0,3,0][Math.floor(t/(a.running?60:90))%4]:0]
  }
  function moving(a){return !!(a.motion||a.route.length)}
- function drawMap(t=0){
+ function drawMap(t=now()){
   const target=getFollow()
   if(following&&target&&width<W)centerOn(target.shown)
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false
   ctx.drawImage(backdrop,camera.x,camera.y,canvas.width,canvas.height,0,0,canvas.width,canvas.height)
+  const bubbles=[]
   const chars=[...tracker.actors.values()].filter(a=>moving(a))
   if(mode==='human')chars.push(human)
   const pieces=foreground.filter(q=>q.s&&q.x+q.s.w>=camera.x&&q.y+q.s.h>=camera.y&&q.x<camera.x+canvas.width&&q.y<camera.y+canvas.height).map(q=>({...q,kind:'tile'}))
@@ -183,7 +219,9 @@ async function openCampus(){
    if(q.kind==='tile'){paint(ctx,q.s,q.x-camera.x,q.y-camera.y);continue}
    const a=q.a,sx=Math.round(q.x-camera.x),sy=Math.round(q.y-camera.y)
    ctx.fillStyle='#3c583c66';ctx.beginPath();ctx.ellipse(sx,sy-2,7,3,0,0,Math.PI*2);ctx.fill()
-   ctx.save();ctx.translate(sx,sy);if(a.flip)ctx.scale(-1,1);ctx.drawImage(sprite(a,t),-18,-34,36,36);ctx.restore()
+   const lift=jumpHeight(a,t)+(a.motion&&a.running?Math.abs(Math.round(2*Math.sin(t/74))):0)
+   if(a.until>t)bubbles.push({x:sx,y:sy-lift-45,text:a.bubble})
+   ctx.save();ctx.translate(sx,sy-lift);if(a.flip)ctx.scale(-1,1);ctx.drawImage(sprite(a,t),-18,-34,36,36);ctx.restore()
    if(a===target){ctx.strokeStyle='#7047a7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy-15,12,0,Math.PI*2);ctx.stroke()}
   }
   const font=width>700?24:width>450?18:12
@@ -198,6 +236,13 @@ async function openCampus(){
    ctx.fillRect(xx-tw/2,yy-font/2-3,tw,font+6);ctx.strokeRect(xx-tw/2,yy-font/2-3,tw,font+6)
    ctx.fillStyle='#483450';ctx.fillText(label,xx,yy)
   }
+  for(const b of bubbles){
+   ctx.font='bold 11px sans-serif'
+   const w=Math.ceil(ctx.measureText(b.text).width)+12,x=clamp(b.x,w/2+1,canvas.width-w/2-1),y=Math.max(11,b.y)
+   ctx.fillStyle='#fffaee';ctx.fillRect(x-w/2,y-9,w,18)
+   ctx.lineWidth=1;ctx.strokeStyle='#543450';ctx.strokeRect(x-w/2,y-9,w,18)
+   ctx.fillStyle='#543450';ctx.fillText(b.text,x,y)
+  }
  }
  function updateStatus(message){
   const a=getFollow(),atHuman=mode==='human'&&!moving(human)?model.at(human.cell):null
@@ -209,6 +254,10 @@ async function openCampus(){
  let selectorSignature=''
  function syncStudents(){
   tracker.sync(v.roster,v.rooms)
+  for(const a of tracker.actors.values()){
+   if(moving(a)&&!a.inTransit)pop(a,String(a.kid.mood||'出发').slice(0,5))
+   a.inTransit=moving(a)
+  }
   const list=[...tracker.actors.values()].map(a=>[a.kid.id,a.kid.name]),sig=JSON.stringify(list)
   if(sig!==selectorSignature){
    selectorSignature=sig;selector.replaceChildren()
@@ -225,10 +274,10 @@ async function openCampus(){
  function tick(t){
   raf=0;if(closed||!root.isConnected||!dlg.open){stop();return}
   let active=false
-  for(const a of tracker.actors.values()){const was=moving(a);advanceCampusActor(a,t);active ||= moving(a);if(was&&!moving(a)&&a.kid.id===following)updateStatus()}
+  for(const a of tracker.actors.values()){const was=moving(a);advanceCampusActor(a,t);active ||= moving(a)||a.until>t;if(was&&!moving(a)&&a.kid.id===following)updateStatus()}
   if(mode==='human'){
-   const was=moving(human);advanceCampusActor(human,t);active ||= moving(human)
-   campusHumanPosition={...human.cell};if(was&&!moving(human))updateStatus()
+   const was=moving(human);advanceCampusActor(human,t);active ||= moving(human)||human.until>t||t<(human.jumped??-500)+480
+   campusHumanPosition={...human.cell};if(was&&!moving(human))arrive()
   }
   drawMap(t);if(active)wake()
  }
@@ -236,10 +285,10 @@ async function openCampus(){
  function setMode(next){
   mode=next;selected=null
   if(next==='human'){
-   modeBtn.textContent='返回 AI 旁观';tip.textContent='人类路线试玩 · 点击地面自动寻路，也可用方向按钮／键盘移动'
+   modeBtn.textContent='返回 AI 旁观';tip.textContent='人类路线试玩 · 点击地面自动寻路，点玩具互动，空格跳跃'
    following='human';controls.hidden=false;selector.hidden=true;follow.disabled=false;follow.textContent='跟随试玩角色';setWidth(384);centerOn(human.shown)
   }else{
-   human.route=[];human.motion=null;human.shown={...human.cell}
+   human.toy=null;human.until=0;human.jumped=null;human.route=[];human.motion=null;human.shown={...human.cell}
    modeBtn.textContent='人类路线试玩';tip.textContent='AI 旁观 · 拖动或双指平移缩放；点击建筑查看，不能指挥小机'
    following=v.me?.here?v.me.id:null;controls.hidden=true;selector.hidden=v.role!=='admin'
    follow.textContent='跟随自家小机';setWidth(following?384:W);if(following&&getFollow())centerOn(getFollow().shown)
@@ -250,13 +299,13 @@ async function openCampus(){
   if(mode!=='human')return
   const from=human.motion?human.motion.to:human.cell,portal=model.portalFor(goal),next=model.route(from,portal||goal)
   if(!next){updateStatus('那里走不过去，换个目标吧。');return}
-  human.route=next;if(!next.length&&!human.motion){updateStatus();return}
+  human.toy=null;human.route=next;if(!next.length&&!human.motion){updateStatus();return}
   following='human';if(width===W)setWidth(384)
   updateStatus('试玩角色正在前往'+(portal?portal.name:'目标位置')+'…');wake()
  }
  function humanStep(dx,dy){
   if(mode!=='human')return
-  const from=human.motion?human.motion.to:human.cell;human.route=[]
+  const from=human.motion?human.motion.to:human.cell;human.toy=null;human.route=[]
   const to={x:from.x+dx,y:from.y+dy}
   if(!model.walkable(to.x,to.y)){updateStatus('这里不能走。');return}
   human.route=[to];following='human';updateStatus();wake()
@@ -266,7 +315,16 @@ async function openCampus(){
   selected=place;following=null;setWidth(384);centerOn(place);updateStatus();drawMap()
  }
  function inspect(goal){
-  if(mode==='human'){humanNavigate(goal);return}
+  if(mode==='human'){
+   const toy=model.props.find(p=>goal.x*T>=p.x&&goal.x*T<p.x+p.width&&goal.y*T>=p.y-p.height&&goal.y*T<p.y)
+   if(!toy){humanNavigate(goal);return}
+   const path=toyRoute(model,human.motion?.to||human.cell,toy)
+   if(!path){updateStatus('玩具旁边没有可走的路。');return}
+   human.route=path;human.toy=toy;following='human';setWidth(384)
+   if(!moving(human))arrive()
+   else updateStatus('正在去玩具旁边…')
+   wake();return
+  }
   const place=model.portalFor(goal)
   if(place)selectPlace(place)
   else{following=null;selected=null;updateStatus('只移动镜头，不改变小机行动。');drawMap()}
@@ -318,7 +376,8 @@ async function openCampus(){
  canvas.addEventListener('wheel',e=>{e.preventDefault();manualZoom(e.deltaY>0?1.15:.87)},{passive:false})
  canvas.addEventListener('keydown',e=>{
   const directions={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}
-  if(directions[e.key]){e.preventDefault();const [dx,dy]=directions[e.key];if(mode==='human')humanStep(dx,dy);else manualPan(-dx*32,-dy*32)}
+  if(e.code==='Space'&&mode==='human'){e.preventDefault();hop()}
+  else if(directions[e.key]){e.preventDefault();const [dx,dy]=directions[e.key];if(mode==='human')humanStep(dx,dy);else manualPan(-dx*32,-dy*32)}
   else if(e.key==='Enter'){e.preventDefault();enterRoom()}
   else if(e.key==='+'||e.key==='='){e.preventDefault();manualZoom(.8)}
   else if(e.key==='-'){e.preventDefault();manualZoom(1.25)}

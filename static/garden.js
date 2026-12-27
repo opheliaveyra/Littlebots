@@ -57,26 +57,46 @@ function locate(k){
  change()
 }
 function change(){stamp='';draw()}
-function closet(){
+const closetGroups={h:'发型',face:'眼型',expression:'表情',w:'服装',e:'种族',a:'配饰',palette:'配色'}
+let category='h',portraitPose='front'
+function previewLook(){
  const k=v.roster.find(k=>k.id===editing)
- if(!canDress(k))return
- const o=outfit({...k,look:draft})
- const selects=Object.entries(fields).map(([key,[label,list]])=>
-  '<label>'+label+'<select data-field="'+key+'">'+list.map((s,i)=>
-  '<option value="'+i+'" '+(o[key]===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>')
- const swatches=Object.entries(colors).map(([key,label])=>'<label>'+label+'<input type="color" data-field="'+key+'" value="#'+o[key]+'"></label>')
- const checks=Object.entries(flags).map(([key,label])=>'<label><input type="checkbox" data-field="'+key+'" '+(o[key]?'checked':'')+'>'+label+'</label>')
- panel(k.name+' 的衣柜','<div class="mirror"><img alt="造型预览" id="model" src="'+pic(o).toDataURL()+'"></div>'+
- '<div class="fields">'+selects.concat(swatches,checks).join('')+'</div>'+line(btn('defaultLook','恢复默认'),btn('saveLook','穿好啦','gold')))
+ return canDress(k)&&draft?outfit({...k,look:draft}):null
+}
+function mirror(o){
+ return '<img class="model64" alt="地图造型" id="model" src="'+pic(o).toDataURL()+'">'+portraitImage(o,portraitPose)
+}
+function closet(){
+ const k=v.roster.find(k=>k.id===editing),o=previewLook()
+ if(!o)return
+ const tabs=Object.entries(closetGroups).map(([id,label])=>'<button data-go="wearTab:'+id+'" aria-pressed="'+(category===id)+'">'+label+'</button>').join('')
+ const chips=fields[category]?.[1].map((name,i)=>{
+  const opt={...o,[category]:i}
+  return '<button data-go="wearItem:'+i+'" aria-pressed="'+(o[category]===i)+'"><img alt="" src="'+pic(opt).toDataURL()+'">'+name+'</button>'
+ }).join('')||''
+ const swatches=Object.entries(colors).map(([key,label])=>'<label>'+label+'<input type="color" data-field="'+key+'" value="#'+o[key]+'"></label>').join('')
+ const checks=Object.entries(flags).map(([key,label])=>'<label><input type="checkbox" data-field="'+key+'" '+(o[key]?'checked':'')+'>'+label+'</label>').join('')
+ const pose=portraitPose==='front'?'正面':'歪头'
+ panel(k.name+' 的衣柜','<div class="atelier"><div id="lookMirror">'+mirror(o)+'</div>'+
+ '<button data-go="wearPose">姿态 · '+pose+'</button><div class="wearTabs">'+tabs+'</div>'+
+ '<div class="wearGrid">'+chips+'</div><div class="fields">'+(category==='palette'?swatches:'')+checks+'</div>'+
+ line(btn('defaultLook','恢复默认'),btn('saveLook','穿好啦','gold'))+'</div>')
+}
+function chooseWear(index){
+ if(!previewLook()||!Number.isInteger(index)||!fields[category]?.[1][index])return
+ if(category==='e')Object.assign(draft,angelParts(draft))
+ draft[category]=index
+ const scroll=$('.wearGrid').scrollTop
+ closet()
+ $('.wearGrid').scrollTop=scroll
 }
 document.addEventListener('input',ev=>{
  const el=ev.target,key=el.dataset.field
- if(!key||!draft)return
- // Changing species keeps both equipment choices, including legacy defaults.
- if(key==='e')Object.assign(draft,angelParts(draft))
- draft[key]=el.type==='color'?el.value.slice(1):el.type==='checkbox'?el.checked:Number(el.value)
- const k=v.roster.find(k=>k.id===editing)
- $('#model').src=pic(outfit({...k,look:draft})).toDataURL()
+ if(!key||!draft||!previewLook())return
+ if(Object.hasOwn(colors,key))draft[key]=el.value.slice(1)
+ else if(Object.hasOwn(flags,key))draft[key]=el.checked
+ else return
+ $('#lookMirror').innerHTML=mirror(previewLook())
 })
 async function saveLook(){
  const k=v.roster.find(k=>k.id===editing)
