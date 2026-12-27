@@ -1,6 +1,6 @@
 
 *{box-sizing:border-box}
-body{margin:0;color:#483450;font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;background-color:#dfd5fa;background-image:linear-gradient(#fff4 2px,transparent 2px),linear-gradient(90deg,#fff4 2px,transparent 2px);background-size:24px 24px}
+body{margin:0;color:#483450;font:16px/1.55 "Fusion Pixel 12px Proportional SC",system-ui,"Microsoft YaHei",sans-serif;font-synthesis:none;background-color:#dfd5fa;background-image:linear-gradient(#fff4 2px,transparent 2px),linear-gradient(90deg,#fff4 2px,transparent 2px);background-size:24px 24px}
 
 main{width:min(100%,448px);margin:auto;background:#fff7e7;min-height:100dvh;box-shadow:0 0 0 3px #483450,9px 0 #48345022}
 

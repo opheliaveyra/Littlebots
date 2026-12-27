@@ -187,7 +187,7 @@ async function openCampus(){
    if(a===target){ctx.strokeStyle='#7047a7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy-15,12,0,Math.PI*2);ctx.stroke()}
   }
   const font=width>700?24:width>450?18:12
-  ctx.font='bold '+font+'px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.font=font+'px "Fusion Pixel 12px Proportional SC", system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
   for(const o of model.portals){
    const xx=(o.x+.5)*T-camera.x,yy=(o.y+.5)*T-camera.y+(width>700?22:10)
    if(xx<0||yy<0||xx>canvas.width||yy>canvas.height)continue
@@ -334,4 +334,6 @@ async function openCampus(){
  campusStop=stop;dlg.addEventListener('close',stop,{once:true})
  syncTimer=setInterval(()=>{if(!root.isConnected||!dlg.open){stop();return}syncStudents();wake()},300)
  setMode('observe')
+ // Canvas text does not repaint by itself when a web font arrives.
+ document.fonts?.load('12px "Fusion Pixel 12px Proportional SC"','教学楼画室积木操场午睡点心屋').then(()=>{if(!closed)drawMap()}).catch(()=>{})
 }
