@@ -42,6 +42,7 @@ test('free play, return visits, privacy, day boundary and shared quilt',()=>{
   web(w,a,{op:'pickup'})
   web(w,a,{op:'drop'})
   assert.equal(a.snack,1)
+  assert.equal(a.reports.length,1);assert.ok(a.reports[0].tasks.includes('吃点心'))
   assert.equal(nextAlarm(w),Date.UTC(2023,10,15,20))
   ms=nextAlarm(w);tick(w,60)
   assert.ok(!a.here)
@@ -118,4 +119,53 @@ test('application limit counts new receipts only and expires; distinct sources r
   time+=600000
   assert.equal(apply(10).number,'10')
  }finally{Date.now=original}
+})
+
+test('resume paged mail, reject invalid actions and replay a missed cutoff once',()=>{
+ const real=Date.now
+ let ms=1700000000000
+ Date.now=()=>ms
+ try{
+  const w=initial(),url='https://example.org'
+  for(const name of ['A','B']){
+   const ticket=name.toLowerCase().repeat(64)
+   const {number}=application(w,ticket,{op:'apply',text:name},url,'test-secret')
+   web(w,null,{op:'approve',id:number},url)
+   application(w,ticket,{op:'claim'},url,'test-secret')
+   call(w,w.kids.at(-1),'enter_garden',{name},60)
+  }
+  const [a,b]=w.kids
+  const read=(k,after)=>call(w,k,'perceive',{after},60)
+  let cursor=w.seq
+  const letters=Array.from({length:43},(_,i)=>'信'+i)
+  for(const text of letters)web(w,a,{op:'send',text})
+  assert.deepEqual(read(b,cursor).events,[])
+  const seen=[]
+  for(const size of [20,20,3]){
+   const page=read(a,cursor)
+   assert.equal(page.events.length,size)
+   assert.equal(page.has_more,size===20)
+   seen.push(...page.mail.map(e=>e.msg))
+   cursor=page.seq
+  }
+  assert.deepEqual(seen,letters)
+  assert.equal(cursor,w.seq)
+  const end=nextAlarm(w)
+  ms=end-150000
+  call(w,b,'set_plan',{actions:['搭积木','吃点心','午睡']},60)
+  ms=end-120000
+  call(w,a,'set_plan',{actions:['看书','午睡']},60)
+  assert.throws(()=>call(w,a,'act',{action:'走动',text:'不存在'},60))
+  assert.deepEqual(a.plan,['看书','午睡'])
+  ms=end+3600000
+  tick(w,60)
+  assert.deepEqual(w.events.filter(e=>e.source==='托管').map(e=>[e.kind,e.ts,e.room]),
+    [['搭积木',end/1000-90,'操场'],['看书',end/1000-60,'教室'],['吃点心',end/1000-30,'点心屋']])
+  const seq=w.seq
+  tick(w,60)
+  web(w,a,{op:'pickup'})
+  assert.equal(call(w,a,'leave_garden',{},60).ts,end/1000)
+  assert.equal(w.seq,seq)
+  assert.equal(a.reports.length,1)
+ }finally{Date.now=real}
 })

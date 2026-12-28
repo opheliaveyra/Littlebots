@@ -64,7 +64,7 @@ function paint(){
  const people=group.slice(0,4)
  const stage=m.here&&n>=0
  const beat=Math.min(sceneStep,5)
- const e=[...v.events].reverse().find(x=>x.day===v.day&&people.some(k=>k.id===x.child)&&x.msg)
+ const e=[...v.events].reverse().find(x=>x.day===v.day&&x.room===m.room&&people.some(k=>k.id===x.child)&&x.msg)
  const speaker=v.demo?people[[0,1,0][turn] % people.length]:people.find(k=>k.id===e?.child)
  const phrase=v.demo?scenes[beat][turn]:e?.msg
  const picHTML=stage?'<div class="stage" style="background-image:url(static/'+(n?'room'+n+'.png':'cloud.webp')+')">'+
@@ -85,7 +85,7 @@ function paint(){
  if(mode==='photos')content='<p>本次打开期间的场景回顾 · 最多 24 张，退出或刷新后清空</p>'+ (photos.map(p=>p.html+'<p>'+p.title+'</p><p>'+p.text+'</p>').join('')||'<p>还没有抓拍。</p>')
  if(mode==='book')content='<div class="daily"><strong>一起长大的第 '+m.days+' 天</strong><p>小红花 '+m.stars+' 朵　作品 '+m.art.length+' 件</p></div><div class="tools">'+btn('art','看作品')+btn('diary','朋友与放学记录')+'</div>'+quiltBook(v.quilt)+historyList(m.diary)
  if(mode==='family')content='<div class="tools">'+contact+btn('kid:'+m.id,'小机名片')+'</div>'+historyList(m.diary.filter(x=>['回信','留言'].includes(x.kind)))
- if(mode==='watch')content='<div class="columns"><div>'+ (picHTML||'<div class="daily"><strong>今天的故事带回家了</strong><p>'+esc(m.reports.at(-1)?.text||'等待下一次入园')+'</p></div>')+'</div><div><div class="daily"><small>'+esc(m.grade)+' · '+esc(m.mood)+'</small><p><strong>'+esc(stage?v.lesson[0]:'放学啦')+'</strong></p><p>'+esc(stage?(v.demo&&!sceneStep?'大家正在介绍自己的小书包。':v.lesson[1]):'可以翻翻成长手册。')+'</p><small>'+esc(stage?'同场 '+group.length+' 位 · 点小朋友看名片':'')+'</small></div>'+
+ if(mode==='watch')content='<div class="columns"><div>'+ (picHTML||'<div class="daily"><strong>'+(m.reports.length?'第 '+esc(m.reports.at(-1).day)+' 园日 · 离园小记':'还没入园')+'</strong><p>'+esc(m.reports.at(-1)?.text||'等待下一次入园')+'</p></div>')+'</div><div><div class="daily"><small>'+esc(m.grade)+' · '+esc(m.mood)+'</small><p><strong>'+esc(stage?v.lesson[0]:'放学啦')+'</strong></p><p>'+esc(stage?(v.demo&&!sceneStep?'大家正在介绍自己的小书包。':v.lesson[1]):'可以翻翻成长手册。')+'</p><small>'+esc(stage?'同场 '+group.length+' 位 · 点小朋友看名片':'')+'</small></div>'+
  (v.demo&&stage?'<div class="tools">'+button('auto',auto?'暂停':'播放')+button('talk','下一句')+btn('forward',sceneStep>=5?'放学啦':'下一节课','primary')+'</div>':'')+
  '<div class="tools">'+contact+'</div>'+(journal?'<p><small>最新记录 · '+esc(journal.kind)+'</small><br>'+esc(journal.msg)+'</p>':'')+'</div></div>'
  root.innerHTML=head+dock+'<div style="margin-top:14px">'+content+'</div><div class="tools">'+button('browse','自由逛园')+btn('feed','园内动态')+btn(key?'logout':demoOnly?'reset':'login',key?'退出':demoOnly?'重置试玩':'凭证登录')+'</div>'

@@ -18,7 +18,7 @@ function stitch(w,k,e){
  if(w.pieces.length===q.size){
   w.quilts=[...(w.quilts||[]),quiltWithoutHistory(w)].slice(-12)
   w.quiltCount=q.number;w.pieces=[]
-  note(w,null,'合作完成','第 '+q.number+' 条拼布毯《'+q.theme+'》完成了！','园务')
+  note(w,null,'合作完成','第 '+q.number+' 条拼布毯《'+q.theme+'》完成了！','园务',false,e.ts)
  }
 }
 function quiltWithoutHistory(w){
@@ -40,8 +40,8 @@ function clean(s,n=100){
 }
 const publicKid=({id,name,grade,skin,bag,here,room,mood,stars,days,look,toy})=>
  ({id,name,grade,skin,bag,here,room,mood,stars,days,look,toy})
-function note(w,k,kind,msg,source='小机',privateOnly=false){
- const e={id:++w.seq,day:w.day,ts:now(),who:k?.name||'值日老师',child:k?.id||'',kind,msg,source}
+function note(w,k,kind,msg,source='小机',privateOnly=false,ts=now()){
+ const e={id:++w.seq,day:w.day,ts,room:k?.room||'',who:k?.name||'值日老师',child:k?.id||'',kind,msg,source}
  if(!privateOnly)w.events=w.events.concat(e).slice(-80)
  if(k)k.diary=k.diary.concat(e).slice(-100)
  if(k&&!privateOnly)stitch(w,k,e)
@@ -83,11 +83,12 @@ function arrive(w,k){
  Object.assign(k,{here:true,room:'教室',mood:'开心'})
  note(w,k,'入园','背着'+k.bag+'书包来报到。')
 }
-function leave(w,k,source){
+function leave(w,k,source,ts=now()){
+ if(!k.here&&k.reports.length)return k.reports.at(-1)
  check(k.here,'已经回家')
  Object.assign(k,{here:false,room:'家里',toy:'',plan:[],due:0})
- note(w,k,'离园','背上书包回家。',source)
- k.reports=k.reports.concat({day:w.day,tasks:[...k.done],stitches:[...(k.stitches||[])],text:(k.stitches?.length?'留在班级毯上的图案：'+k.stitches.join('、')+'。':'')+'今天完成了 '+k.done.length+' 种活动，离园时心情是「'+k.mood+'」。',ts:now()}).slice(-30)
+ note(w,k,'离园','背上书包回家。',source,false,ts)
+ k.reports=k.reports.filter(r=>r.day!==w.day).concat({day:w.day,tasks:[...k.done],stitches:[...(k.stitches||[])],text:(k.stitches?.length?'留在班级毯上的图案：'+k.stitches.join('、')+'。':'')+'本园日共完成了 '+k.done.length+' 种活动，离园时心情是「'+k.mood+'」。',ts}).slice(-30)
  if(!w.kids.some(x=>x.here))w.phase=-1
  return k.reports.at(-1)
 }
@@ -212,7 +213,7 @@ export function web(w,k,d,url){
  return view(w,k,url)
 }
 const tasks=['午睡','吃点心','搭积木','看书']
-function step(w,k,{action:a,text:s,target},source='小机'){
+function step(w,k,{action:a,text:s,target},source='小机',ts=now()){
  let msg,b
  switch(a){
  case '玩玩具':check(TOYS.includes(s));k.room='教室';k.mood='开心';msg='挑了'+s+'玩。';break
@@ -237,7 +238,7 @@ function step(w,k,{action:a,text:s,target},source='小机'){
  }
  k.toy=a==='玩玩具'?s:''
  if(!k.done.includes(a))k.done.push(a)
- const e=note(w,k,a,msg,source,['回信','折纸'].includes(a))
+ const e=note(w,k,a,msg,source,['回信','折纸'].includes(a),ts)
  if(b)b.diary=b.diary.concat(e).slice(-100)
  return e
 }
@@ -248,26 +249,29 @@ export function nextAlarm(w){
 }
 export function tick(w,interval){
  if(w.phase<0)return
- if(now()>=cutoff(w)){
-  for(const k of w.kids)if(k.here)leave(w,k,'园务')
-  return
- }
+ const t=now(),end=cutoff(w)
  w.phase=0
- for(const k of w.kids){
-  if(!k.here)continue
-
-  while(k.plan.length&&now()>=k.due){
-   k.due+=interval
-   try{step(w,k,{action:k.plan.shift()},'托管')}catch(e){note(w,k,'托管跳过',e.message,'托管',true)}
+ const present=w.kids.filter(k=>k.here)
+ // Replay globally in due order, breaking ties by roster order.
+ for(;;){
+  let next
+  for(const k of present){
+   if(k.plan.length&&k.due<=t&&k.due<end&&(!next||k.due<next.due))next=k
   }
+  if(!next)break
+  const due=next.due,action=next.plan.shift()
+  next.due=next.plan.length?due+interval:0
+  try{step(w,next,{action},'托管',due)}
+  catch(e){note(w,next,'托管跳过',e.message,'托管',true,due)}
  }
+ if(t>=end)for(const k of present)leave(w,k,'园务',end)
 }
 const str={type:'string'}
 const schema=(name,description,properties={},required=[])=>({name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}})
 export const tools=[
  schema('read_handbook','读取手册、造型与玩具选项'),
  schema('enter_garden','首次报到请填写名字，重复调用保留学籍',{name:str,skin:{enum:SKINS,type:'string'},bag:{enum:BAGS,type:'string'},home_name:str}),
- schema('perceive','查看本人、同学与家长来信，after 传上次 seq',{after:{type:'integer'}}),
+ schema('perceive','查看本人、同学与家长来信，按时间每页 20 条，after 传上次 seq，has_more 为真时继续读取',{after:{type:'integer'}}),
  schema('act','玩玩具和走动填 text，互动填 target 学号。换装填 look，编号从 0 开始，颜色用六位十六进制，空对象重置。',
  {action:{type:'string',enum:[...tasks,'走动','玩玩具','换装','招呼','分享','安慰','说话','心情','回信','折纸']},text:str,target:str,look:{type:'object'}},['action']),
  schema('make_art','交 8×8 像素画，每行八位 0 到 7 的数字',{title:str,rows:{type:'array',items:str}},['title','rows']),
@@ -289,35 +293,39 @@ export function call(w,k,name,d,interval){
    arrive(w,k)
   }
   return publicKid(k)
+ case 'leave_garden':return leave(w,k,'小机')
  case 'perceive':{
   const after=d.after??0
-  check(Number.isSafeInteger(after))
+  check(Number.isSafeInteger(after)&&after>=0&&after<=w.seq,'游标无效，请从 0 重新读取')
   const v=view(w,k)
   const events=[...new Map([...w.events,...k.diary].filter(e=>e.id>after&&(e.child===k.id||(k.here&&e.day===w.day))).map(e=>[e.id,e])).values()]
+  const page=events.sort((a,b)=>a.id-b.id).slice(0,20)
+  const has_more=events.length>page.length
   const {diary,...me}=v.me
   return {day:w.day,lesson:v.lesson,quilt:v.quilt,seconds_left:v.left,me,roster:v.roster.filter(x=>x.here),blocks:w.blocks.length,
-   events:events.sort((a,b)=>a.id-b.id).slice(-20),mail:diary.filter(e=>e.source==='家长'&&e.id>after).slice(-6),seq:w.seq}
+   events:page,mail:page.filter(e=>e.child===k.id&&e.source==='家长'&&e.kind==='留言'),
+   has_more,latest_seq:w.seq,seq:has_more?page.at(-1).id:w.seq}
  }
  }
  check(k.here,'请先入园')
  switch(name){
  case 'act':
   if(d.action==='换装')return dress(w,k,d.look,'小机')
-  k.plan=[]
-  return step(w,k,d)
+  const result=step(w,k,d)
+  k.plan=[];k.due=0
+  return result
  case 'make_art':{
   const title=clean(d.title,20),rows=d.rows
   check(Array.isArray(rows)&&rows.length===8&&rows.every(x=>typeof x==='string'&&/^[0-7]{8}$/.test(x)))
-  Object.assign(k,{plan:[],room:'画室',toy:''})
+  Object.assign(k,{plan:[],due:0,room:'画室',toy:''})
   if(!k.done.includes('画画'))k.done.push('画画')
   k.art=k.art.concat({title,rows,day:w.day}).slice(-25)
   return note(w,k,'画画','完成了《'+title+'》','小机',true)
  }
  case 'set_plan':
   check(Array.isArray(d.actions)&&d.actions.length<=10&&d.actions.every(x=>tasks.includes(x)))
-  k.plan=d.actions;k.due=now()+interval;w.seq++
+  k.plan=[...d.actions];k.due=k.plan.length?now()+interval:0;w.seq++
   return {plan:k.plan,interval}
- case 'leave_garden':return leave(w,k,'小机')
  default:throw Error('未知工具')
  }
 }
