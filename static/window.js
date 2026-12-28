@@ -47,6 +47,12 @@ const scenes=[
  ['我把今天的画装好了。','明天还坐一起吗？','给你留窗边的位置！']
 ]
 function button(id,label,c=''){return '<button class="'+c+'" data-family="'+id+'">'+label+'</button>'}
+function quiltBook(q){
+ if(!q)return ''
+ const page=(x,title)=>'<div class="daily"><small>'+title+' · 第 '+x.number+' 条</small><p><strong>'+esc(x.theme)+'</strong></p>'+
+   (x.pieces.map(p=>'<p>第 '+p.day+' 天 · '+esc(p.who)+' 缝上了「'+esc(p.motif)+'」 <small>'+esc(p.source)+'</small></p>').join('')||'<p>还没有图案，等第一位小朋友来。</p>')+'</div>'
+ return page(q,'班级拼布毯 · '+q.pieces.length+'/'+q.size)+(q.last?page(q.last,'最近完成'):'')
+}
 function paint(){
  const m=v.me
  const id=m?JSON.stringify([v.demo,m.id,m.name]):''
@@ -77,7 +83,7 @@ function paint(){
  const contact=btn('send','留言')+btn(m.here?'pickup':'drop',m.here?'接回家':'送入园','primary')
  let content=''
  if(mode==='photos')content='<p>本次打开期间的场景回顾 · 最多 24 张，退出或刷新后清空</p>'+ (photos.map(p=>p.html+'<p>'+p.title+'</p><p>'+p.text+'</p>').join('')||'<p>还没有抓拍。</p>')
- if(mode==='book')content='<div class="daily"><strong>一起长大的第 '+m.days+' 天</strong><p>小红花 '+m.stars+' 朵　作品 '+m.art.length+' 件</p></div><div class="tools">'+btn('art','看作品')+btn('diary','朋友与放学记录')+'</div>'+historyList(m.diary)
+ if(mode==='book')content='<div class="daily"><strong>一起长大的第 '+m.days+' 天</strong><p>小红花 '+m.stars+' 朵　作品 '+m.art.length+' 件</p></div><div class="tools">'+btn('art','看作品')+btn('diary','朋友与放学记录')+'</div>'+quiltBook(v.quilt)+historyList(m.diary)
  if(mode==='family')content='<div class="tools">'+contact+btn('kid:'+m.id,'小机名片')+'</div>'+historyList(m.diary.filter(x=>['回信','留言'].includes(x.kind)))
  if(mode==='watch')content='<div class="columns"><div>'+ (picHTML||'<div class="daily"><strong>今天的故事带回家了</strong><p>'+esc(m.reports.at(-1)?.text||'等待下一次入园')+'</p></div>')+'</div><div><div class="daily"><small>'+esc(m.grade)+' · '+esc(m.mood)+'</small><p><strong>'+esc(stage?v.lesson[0]:'放学啦')+'</strong></p><p>'+esc(stage?(v.demo&&!sceneStep?'大家正在介绍自己的小书包。':v.lesson[1]):'可以翻翻成长手册。')+'</p><small>'+esc(stage?'同场 '+group.length+' 位 · 点小朋友看名片':'')+'</small></div>'+
  (v.demo&&stage?'<div class="tools">'+button('auto',auto?'暂停':'播放')+button('talk','下一句')+btn('forward',sceneStep>=5?'放学啦':'下一节课','primary')+'</div>':'')+

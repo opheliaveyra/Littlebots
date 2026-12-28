@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {application,initial,web,call,tick,nextAlarm,RateLimit} from './game.mjs'
-test('timed activities, dismissal, idle garden and new day',()=>{
+test('free play, return visits, privacy, day boundary and shared quilt',()=>{
  const real=Date.now
  let ms=1700000000000
  Date.now=()=>ms
@@ -23,15 +23,41 @@ test('timed activities, dismissal, idle garden and new day',()=>{
   assert.equal(a.mood,'专心')
   ms+=60000;tick(w,60)
   assert.equal(a.room,'午睡室')
-  assert.equal(w.phase,1)
-  ms+=1260000;tick(w,60)
-  assert.equal(w.phase,6)
-  ms+=120000;tick(w,60)
+  ms+=1500000;tick(w,60)
+  assert.ok(a.here&&b.here)
+  const act=(action,target)=>call(w,a,'act',{action,target},60)
+  act('看书')
+  act('搭积木')
+  call(w,a,'act',{action:'回信',text:'secret'},60)
+  assert.equal(w.pieces.length,2)
+  assert.ok(!JSON.stringify(call(w,b,'perceive',{},60).quilt).includes('secret'))
+  web(w,a,{op:'pickup'})
+  web(w,b,{op:'pickup'})
   assert.equal(nextAlarm(w),null)
-  assert.ok(!a.here&&!b.here)
-  assert.equal(a.reports.length,1)
-  web(w,a,{op:'drop'},'https://example.org')
+  web(w,a,{op:'drop'})
+  assert.equal(w.day,1)
+  assert.equal(a.days,1)
+  assert.equal(w.blocks.length,1)
+  act('吃点心')
+  web(w,a,{op:'pickup'})
+  web(w,a,{op:'drop'})
+  assert.equal(a.snack,1)
+  assert.equal(nextAlarm(w),Date.UTC(2023,10,15,20))
+  ms=nextAlarm(w);tick(w,60)
+  assert.ok(!a.here)
+  assert.equal(nextAlarm(w),null)
+  web(w,a,{op:'drop'})
   assert.equal(w.day,2)
+  assert.equal(w.blocks.length,0)
+  assert.equal(w.pieces.length,2)
+  act('看书')
+  web(w,b,{op:'drop'})
+  call(w,b,'act',{action:'招呼',target:a.id},60)
+  const q=call(w,a,'perceive',{},60).quilt
+  assert.equal(q.last.pieces.length,4)
+  assert.equal(q.number,2)
+  assert.equal(q.pieces.length,0)
+  assert.equal(q.last.pieces[0].source,'托管')
   assert.equal(a.look.h,3)
   assert.equal(a.look.expression,6)
  }finally{Date.now=real}

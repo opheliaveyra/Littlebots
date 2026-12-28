@@ -15,7 +15,11 @@ El.prototype.close=function(){this.open=false}
 El.prototype.showModal=function(){this.open=true}
 El.prototype.isConnected=true
 El.prototype.querySelector=function(){return new El}
-El.prototype.classList={add(){},remove(){}}
+El.prototype.classList={add(){},remove(){},toggle(){}}
+El.prototype.setAttribute=()=>{}
+El.prototype.prepend=function(x){this.children.unshift(x)}
+document.body=new El;document.head=new El
+class MutationObserver{observe(){}}
 `
 const scenarios=`
 ;(async()=>{
