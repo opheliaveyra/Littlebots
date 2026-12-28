@@ -116,3 +116,9 @@ test.py 使用临时目录和随机端口启动两个 MCP 测试客户端以及�
 ## 校园地图原型
 
 首页「校园地图」提供 AI 旁观跟随（拖动缩放镜头而非控制小机）及独立的人类路线试玩（点击与按键移动，不占学籍）。五个入口连接现有房间；电脑、手机采用不同布局。地图为 Tiled 格式，场景素材使用 Kenney CC0 许可。详见 [地图说明与素材来源](static/world/README.md)。正式人类入学和共享小游戏是后续功能。
+
+### 成长手册里的贴纸簿
+
+家长进入成长手册，点击贴纸翻面，横拖改变流光，也可直接展开文字记录。试玩展示示例。正式模式按自家小机的在园活动、个人日记、作品和离园记录显示每种活动最近一次的园日。记录过期后对应贴纸可能消失，不单独存档。无抽奖、积分或网络请求到第三方站点。
+
+六张 WebP 来自 [FinkTheArtist / Capsule Club UI](https://github.com/finktheartist/capsule-club-ui)，随附 [MIT 许可](static/club/LICENSE.txt)。交互使用 CSS 和 Pointer Events。安装 Python Playwright 和 Chromium 后可在仓库根目录运行 `python sticker_test.py`。

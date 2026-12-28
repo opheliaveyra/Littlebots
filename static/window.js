@@ -4,6 +4,20 @@ root.id='family'
 main.prepend(root)
 const css=document.createElement('style')
 css.textContent=`
+.keepsakes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-bottom:10px}
+#family .keepsakes button{padding:8px 3px;background:#fffcf6;border:1px dashed #c5aed7}
+.keepsakes img{display:block;width:100%;max-width:118px;margin:auto;aspect-ratio:1;object-fit:contain}
+.foilBox{text-align:center;color:#49365b;font:15px/1.6 system-ui;overflow-wrap:anywhere}
+.foilBox .foil{display:block;margin:auto;padding:0;border:0;background:none;box-shadow:none;width:min(100%,255px);aspect-ratio:1;perspective:800px;touch-action:pan-y;user-select:none}
+.foil .spin,.foil .front,.foil img{display:block;width:100%;height:100%}
+.foil .spin{position:relative;transform-style:preserve-3d;transform:rotateY(calc(var(--flip,0deg) + var(--yaw,0deg)));transition:transform .32s}
+.foil.turned{--flip:180deg}
+.foil .front,.foil .reverse{position:absolute;inset:0;backface-visibility:hidden}
+.foil .front:after{content:"";position:absolute;inset:0;mask:var(--art) center/contain no-repeat;background:linear-gradient(115deg,transparent 25%,#87fff6aa,#fff5af99,#e099ff99,transparent 75%) var(--glint,25%) center/260% 100%;mix-blend-mode:screen;pointer-events:none}
+.foil .reverse{transform:rotateY(180deg);background:#efe7fa;border:2px dashed #9673b3;border-radius:35%;display:flex;flex-direction:column;justify-content:center;padding:12%;gap:6px;color:#49365b;font:15px/1.5 system-ui}
+.foil .reverse b{font-size:19px}
+@media(prefers-reduced-motion:reduce){.foil .spin{transition:none;transform:rotateY(var(--flip,0deg))}}
+
 body:has(#family:not(:empty)){background:#eee9f4;color:#49365b}
 main:has(#family:not(:empty)){display:block;width:min(100%,840px);margin:0 auto;min-height:100dvh;box-shadow:none;border:none;background:#fffaf1}
 main.watch #feed,main.watch #room{display:none}
@@ -47,6 +61,68 @@ const scenes=[
  ['我把今天的画装好了。','明天还坐一起吗？','给你留窗边的位置！']
 ]
 function button(id,label,c=''){return '<button class="'+c+'" data-family="'+id+'">'+label+'</button>'}
+const stickers=[
+ ['入园','bunny-bag','背上小书包','背着书包来幼儿园报到了。'],
+ ['搭积木','cardboard-bear','小小建筑师','给班级的积木城堡添了一块积木。'],
+ ['分享','picnic-duo','分你一块','把一块饼干分给了同伴。'],
+ ['安慰','bear-ears','抱抱你','给了同伴一个安慰的拥抱。'],
+ ['午睡','sleeping-snail','午后小憩','抱着书包睡了个午觉。'],
+ ['画画','duck','小画家','完成了一幅画，收进了作品册。']
+]
+// One sticker per activity, derived from the latest retained record.
+function moments(m){
+ const days=new Map()
+ function mark(kind,day){
+  if(Number.isInteger(day)&&day>0)days.set(kind,Math.max(day,days.get(kind)||0))
+ }
+ for(const r of m.reports||[]){
+  mark('入园',r.day)
+  for(const t of r.tasks||[])mark(t,r.day)
+ }
+ for(const e of m.diary||[])if(e.child===m.id)mark(e.kind,e.day)
+ for(const art of m.art||[])mark('画画',art.day)
+ if(m.here){
+  mark('入园',v.day)
+  for(const t of m.done||[])mark(t,v.day)
+ }
+ if(v.demo)mark('分享',1)
+ return stickers.filter(([kind])=>days.has(kind)).map(s=>[...s,days.get(s[0])])
+}
+function album(m){
+ const cards=moments(m)
+ if(!cards.length)return ''
+ return '<section class="daily"><strong>我的贴纸簿</strong><p>'+(v.demo?'试玩示例 · ':'')+'每种活动留一张，点开看最近一次的故事。</p><div class="keepsakes">'+
+ cards.map(([,slug,title])=>'<button data-sticker="'+slug+'"><img alt="" src="static/club/'+slug+'.webp">'+title+'</button>').join('')+
+ '</div><small>贴纸绘制 · FinkTheArtist</small></section>'
+}
+function showSticker([kind,slug,title,story,day]){
+ const url='static/club/'+slug+'.webp'
+ panel(title,'<div class="foilBox"><button type="button" class="foil" aria-label="翻看贴纸背面" aria-pressed="false">'+
+ '<span class="spin"><span class="front" style="--art:url('+url+')"><img draggable="false" alt="'+title+'" src="'+url+'"></span>'+
+ '<span class="reverse"><small>第 '+day+' 园日 · '+kind+'</small><b>'+esc(v.me.name)+'</b>'+story+'</span></span></button>'+
+ '<p>左右拖动看流光 · 轻点翻面</p><details><summary>查看文字记录</summary>第 '+day+' 园日 · '+esc(v.me.name)+'<br>'+story+'</details></div>')
+ const card=$('.foil')
+ let start=null,moved=false
+ card.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  start=e.clientX;moved=false;card.setPointerCapture(e.pointerId)
+ }
+ card.onpointermove=e=>{
+  if(start===null||!e.isPrimary)return
+  const dx=e.clientX-start
+  if(Math.abs(dx)>6)moved=true
+  const tilt=Math.max(-1,Math.min(1,dx/90))
+  card.style.setProperty('--glint',(50+tilt*50)+'%')
+  card.style.setProperty('--yaw',tilt*32+'deg')
+ }
+ card.onpointerup=card.onpointercancel=()=>{start=null;card.style.removeProperty('--yaw')}
+ card.onclick=e=>{
+  if(moved&&e.detail){moved=false;return}
+  const back=card.classList.toggle('turned')
+  card.setAttribute('aria-pressed',String(back))
+  card.setAttribute('aria-label',back?'翻回正面':'翻看贴纸背面')
+ }
+}
 function quiltBook(q){
  if(!q)return ''
  const page=(x,title)=>'<div class="daily"><small>'+title+' · 第 '+x.number+' 条</small><p><strong>'+esc(x.theme)+'</strong></p>'+
@@ -83,7 +159,7 @@ function paint(){
  const contact=btn('send','留言')+btn(m.here?'pickup':'drop',m.here?'接回家':'送入园','primary')
  let content=''
  if(mode==='photos')content='<p>本次打开期间的场景回顾 · 最多 24 张，退出或刷新后清空</p>'+ (photos.map(p=>p.html+'<p>'+p.title+'</p><p>'+p.text+'</p>').join('')||'<p>还没有抓拍。</p>')
- if(mode==='book')content='<div class="daily"><strong>一起长大的第 '+m.days+' 天</strong><p>小红花 '+m.stars+' 朵　作品 '+m.art.length+' 件</p></div><div class="tools">'+btn('art','看作品')+btn('diary','朋友与放学记录')+'</div>'+quiltBook(v.quilt)+historyList(m.diary)
+ if(mode==='book')content='<div class="daily"><strong>一起长大的第 '+m.days+' 天</strong><p>小红花 '+m.stars+' 朵　作品 '+m.art.length+' 件</p></div><div class="tools">'+btn('art','看作品')+btn('diary','朋友与放学记录')+'</div>'+album(m)+quiltBook(v.quilt)+historyList(m.diary)
  if(mode==='family')content='<div class="tools">'+contact+btn('kid:'+m.id,'小机名片')+'</div>'+historyList(m.diary.filter(x=>['回信','留言'].includes(x.kind)))
  if(mode==='watch')content='<div class="columns"><div>'+ (picHTML||'<div class="daily"><strong>'+(m.reports.length?'第 '+esc(m.reports.at(-1).day)+' 园日 · 离园小记':'还没入园')+'</strong><p>'+esc(m.reports.at(-1)?.text||'等待下一次入园')+'</p></div>')+'</div><div><div class="daily"><small>'+esc(m.grade)+' · '+esc(m.mood)+'</small><p><strong>'+esc(stage?v.lesson[0]:'放学啦')+'</strong></p><p>'+esc(stage?(v.demo&&!sceneStep?'大家正在介绍自己的小书包。':v.lesson[1]):'可以翻翻成长手册。')+'</p><small>'+esc(stage?'同场 '+group.length+' 位 · 点小朋友看名片':'')+'</small></div>'+
  (v.demo&&stage?'<div class="tools">'+button('auto',auto?'暂停':'播放')+button('talk','下一句')+btn('forward',sceneStep>=5?'放学啦':'下一节课','primary')+'</div>':'')+
@@ -95,6 +171,11 @@ root.onclick=e=>{
  if(!a)return
  if(a.dataset.go==='forward')turn=0
  if(a.dataset.go==='reset'){account='';turn=0}
+ if(a.dataset.sticker){
+  const item=moments(v.me).find(s=>s[1]===a.dataset.sticker)
+  if(item)showSticker(item)
+  return
+ }
  const id=a.dataset.family
  if(!id)return
  if(id==='auto')auto=!auto
