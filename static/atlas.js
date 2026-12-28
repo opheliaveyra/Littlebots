@@ -1,4 +1,5 @@
 // Visiting a scene only changes the viewer. The server owns student locations.
+;let walkBook=()=>""
 ;(()=>{
  const names=['小机的家','麦香面包店','树洞书店','玩具店','便利店','喷泉公园','小诊所','种植园','观察池']
  const tasks=[
@@ -37,6 +38,7 @@
  const stamps=new Set()
  const keyName='littlebots.walk.v1'
  try{for(const i of JSON.parse(localStorage.getItem(keyName)||'[]'))if(tasks[i])stamps.add(i)}catch{}
+ walkBook=()=>'<div class="daily"><strong>街道漫游册 · '+stamps.size+'/9</strong><p>家长在这台设备上收集的印章，和小机出勤分开记录。</p><div class="stampRow">'+names.map((name,i)=>'<span class="'+(stamps.has(i)?'got':'')+'">'+(stamps.has(i)?'✓ ':'')+name+'</span>').join('')+'</div>'+btn('campus','打开地图集章')+'</div>'
  function button(label,fn,parent,cls=''){
    const b=document.createElement('button')
    b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;parent.append(b);return b
@@ -70,7 +72,7 @@
      const note=el('p',d,'note',stamps.has(scene)?result:'探索这里，收集一枚地点印章。')
      note.setAttribute('aria-live','polite')
      const b=button(action,()=>{
-       stamps.add(scene);note.textContent=result
+       stamps.add(scene);document.dispatchEvent(new Event("walkstamp"));note.textContent=result
        try{localStorage.setItem(keyName,JSON.stringify([...stamps]))}catch{}
        b.textContent='✓ 已集章';b.disabled=true
        count.textContent='本机漫游册 · '+stamps.size+'/9'

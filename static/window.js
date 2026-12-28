@@ -4,6 +4,34 @@ root.id='family'
 main.prepend(root)
 const css=document.createElement('style')
 css.textContent=`
+#family .paper{position:relative;margin:18px 0 12px;padding:18px 14px 18px 25px;border:1px solid #dfd1b9;border-radius:5px 16px 16px 5px;background:linear-gradient(90deg,transparent 21px,#ddabb558 21px 22px,transparent 22px),repeating-linear-gradient(#fffdf5 0 27px,#ede8dd 27px 28px);box-shadow:0 3px #f3ebd9,0 4px #ddcebb,0 7px #faf2da,0 8px #e1d8c4}
+.paper:before{content:"";position:absolute;left:5px;top:10px;bottom:10px;width:12px;background:radial-gradient(circle,#c6b3aa 3px,transparent 4px) center top/12px 28px}
+#family .paper nav{border:0;background:none;padding:0;display:flex;justify-content:space-between;align-items:center;gap:4px;margin:0 0 15px}
+#family .paper nav button{flex:none;width:auto;font-size:13px;padding:5px 9px;min-height:36px;background:#eee7fc}
+#family .paper nav button:disabled{opacity:.46}
+#family .paper nav b{font:700 18px Georgia,serif}
+.paperGrid{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
+@media(min-width:620px){.paperGrid{grid-template-columns:1fr 1fr}}
+.paperGrid>div{min-width:0;overflow-wrap:anywhere}
+#family .print{position:relative;background:#fff;padding:10px;margin:12px 3px 18px;box-shadow:0 2px 8px #664d3026;transform:rotate(-1deg);text-align:center}
+.print:before,.postcard:before{content:"";position:absolute;top:-8px;left:calc(50% - 39px);width:78px;height:18px;transform:rotate(4deg);background:repeating-linear-gradient(45deg,#b4a0dccc 0 6px,#e6dbfccc 6px 12px);z-index:3}
+#family .print .memory{margin:0 0 6px;border-radius:2px;pointer-events:none}
+#family .print .speech{font-size:12px;top:12%;padding:4px 8px}
+#family .print .card{background:none;border:0;box-shadow:none;padding:4px}
+.print svg{display:block;max-width:100%}
+#family .postcard{position:relative;background:#f5f1ff;border:1px solid #cbb8e1;border-radius:6px;padding:16px;margin:12px 0 20px;overflow-wrap:anywhere;white-space:pre-wrap}
+#family .postcard.home{background:#eef6ed;border-color:#bad2bb}
+.postcard.home:before{background:repeating-linear-gradient(90deg,#a3cbb5cc 0 6px,#d4e9d1cc 6px 12px)}
+#family .slip{background:#fff4dd;color:#754427;border:1px dashed #b6835c;padding:16px 12px;text-align:center;position:relative;margin:12px 0;box-shadow:0 3px 0 #ecdaba}
+.slip:before,.slip:after{content:"";display:block;height:9px;background:repeating-conic-gradient(#e2aa9188 0 25%,transparent 0 50%) 0 0/10px 10px;margin:4px 0}
+#family .leaflet{padding:12px 0;border-top:1px dashed #c6bcb2}
+#family .leaflet summary{cursor:pointer;color:#644688;font-weight:600}
+#family .stampRow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#family .stampRow span{padding:5px 9px;border:1px dashed #b29a85;border-radius:5px;color:#806856;background:#fffaef;font-size:13px}
+#family .stampRow .got{background:#f9e2d4;color:#994b32;border:3px double #c47c61;transform:rotate(-2deg)}
+#family .keepsakes button{background:#fffdf7;border-radius:7px}
+#family .daily:has(.keepsakes){background:#ede7f6;border-radius:8px 18px 18px 8px}
+
 .keepsakes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-bottom:10px}
 #family .keepsakes button{padding:8px 3px;background:#fffcf6;border:1px dashed #c5aed7}
 .keepsakes img{display:block;width:100%;max-width:118px;margin:auto;aspect-ratio:1;object-fit:contain}
@@ -49,6 +77,7 @@ main.watch #feed,main.watch #room{display:none}
 #family .memory .actor span{display:none}
 @media(min-width:720px){#family .stage,#family .memory{max-width:610px;margin:auto}#family .columns{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:center}}
 `
+if(location.protocol==="file:"&&typeof assets==="undefined")css.textContent+=".foil .front:after{display:none}"
 document.head.append(css)
 let auto=true
 let account='',photos=[],last='',browse=false,mode='watch',turn=0
@@ -85,7 +114,7 @@ function moments(m){
   mark('入园',v.day)
   for(const t of m.done||[])mark(t,v.day)
  }
- if(v.demo)mark('分享',1)
+ 
  return stickers.filter(([kind])=>days.has(kind)).map(s=>[...s,days.get(s[0])])
 }
 function album(m){
@@ -100,7 +129,7 @@ function showSticker([kind,slug,title,story,day]){
  panel(title,'<div class="foilBox"><button type="button" class="foil" aria-label="翻看贴纸背面" aria-pressed="false">'+
  '<span class="spin"><span class="front" style="--art:url('+url+')"><img draggable="false" alt="'+title+'" src="'+url+'"></span>'+
  '<span class="reverse"><small>第 '+day+' 园日 · '+kind+'</small><b>'+esc(v.me.name)+'</b>'+story+'</span></span></button>'+
- '<p>左右拖动看流光 · 轻点翻面</p><details><summary>查看文字记录</summary>第 '+day+' 园日 · '+esc(v.me.name)+'<br>'+story+'</details></div>')
+ '<p>'+(location.protocol==="file:"&&typeof assets==="undefined"?"轻点翻面":"左右拖动看流光 · 轻点翻面")+'</p><details><summary>查看文字记录</summary>第 '+day+' 园日 · '+esc(v.me.name)+'<br>'+story+'</details></div>')
  const card=$('.foil')
  let start=null,moved=false
  card.onpointerdown=e=>{
@@ -123,6 +152,31 @@ function showSticker([kind,slug,title,story,day]){
   card.setAttribute('aria-label',back?'翻回正面':'翻看贴纸背面')
  }
 }
+let selectedDay=null
+function letter(e){
+ return '<section class="postcard '+(e.kind==='留言'?'home':'')+'"><small>第 '+esc(e.day)+' 园日　·　'+(e.kind==='留言'?'家长留言':'小机回信')+'</small><p>'+esc(e.msg)+'</p></section>'
+}
+function book(m){
+ const days=[...new Set([...m.reports,...m.diary,...m.art,...photos].map(x=>x.day).concat(m.here?[v.day]:[]).filter(Number.isInteger))].sort((a,b)=>a-b)
+ if(!days.length)return '<p>第一天入园后，手册会从这里开始。</p>'
+ const day=days.includes(selectedDay)?selectedDay:days.at(-1),i=days.indexOf(day)
+ const onDay=x=>x.day===day
+ const report=m.reports.filter(onDay).at(-1)
+ const log=m.diary.filter(onDay)
+ const tasks=new Set([...(report?.tasks||[]),...(m.here&&day===v.day?m.done||[]:[]),...log.filter(x=>x.child===m.id).map(x=>x.kind)])
+ const mail=log.filter(x=>['留言','回信'].includes(x.kind)).reverse()
+ const photo=photos.find(onDay),art=m.art.filter(onDay).at(-1)
+ const nav=(index,label)=>'<button data-leaf="'+(days[index]??'')+'" '+(days[index]?'':'disabled')+'>'+label+'</button>'
+ const print=photo?'<div class="print">'+photo.html.replaceAll('<button ','<div ').replaceAll('</button>','</div>').replaceAll('data-go=','data-memory=')+'<small>'+photo.title+' · 本次抓拍</small></div>':''
+ const drawing=art?'<div class="print">'+artCard(art)+'</div>':''
+ const snack=tasks.has('吃点心')||tasks.has('分享')?'<div class="slip"><b>点心屋　·　留念票</b><p>'+[tasks.has('吃点心')?'吃过点心':'',tasks.has('分享')?'分给同伴一块饼干':''].filter(Boolean).join('　/　')+'</p>第 '+day+' 园日</div>':''
+ const left=print+drawing
+ return '<article class="paper"><nav>'+nav(i-1,'‹ 前一天')+'<b>第 '+day+' 园日</b>'+nav(i+1,'后一天 ›')+'</nav><div class="paperGrid">'+
+ (left?'<div>'+left+'</div>':'')+'<div><small>'+esc(m.name)+'　/　到园共 '+m.days+' 天</small>'+
+ (report?'<p><b>'+(day===v.day&&m.here?'上次接走时':'离园小记')+'</b><br>'+esc(report.text)+'</p>':'')+
+ snack+(mail[0]?letter(mail[0]):'')+(!report&&!snack&&!mail.length&&log.length?'<p>'+esc(log.at(-1).msg)+'</p>':'')+
+ '<details class="leaflet"><summary>翻看当日记录 · '+log.length+'</summary>'+historyList(log)+'</details></div></div></article>'
+}
 function quiltBook(q){
  if(!q)return ''
  const page=(x,title)=>'<div class="daily"><small>'+title+' · 第 '+x.number+' 条</small><p><strong>'+esc(x.theme)+'</strong></p>'+
@@ -132,7 +186,7 @@ function quiltBook(q){
 function paint(){
  const m=v.me
  const id=m?JSON.stringify([v.demo,m.id,m.name]):''
- if(id!==account){account=id;photos=[];last='';browse=false;mode='watch';turn=0}
+ if(id!==account){account=id;selectedDay=null;photos=[];last='';browse=false;mode='watch';turn=0}
  main.classList.toggle('watch',!!m&&!browse)
  if(!m){root.replaceChildren();return}
  const n=v.rooms.indexOf(m.room)
@@ -149,7 +203,7 @@ function paint(){
  const sig=JSON.stringify([v.day,m.room,v.lesson,phrase,e?.day,v.demo?turn:e?.child])
  if(stage&&speaker&&phrase&&sig!==last&&!photos.some(p=>p.sig===sig)&&(v.demo||online)){
    last=sig
-   photos.unshift({sig,html:picHTML.replace('class="stage"','class="memory"'),title:'第 '+v.day+' 天 · '+esc(m.room)+' · '+esc(v.lesson[0]),text:esc(speaker.name+' · '+phrase)})
+   photos.unshift({day:v.day,sig,html:picHTML.replace('class="stage"','class="memory"'),title:'第 '+v.day+' 天 · '+esc(m.room)+' · '+esc(v.lesson[0]),text:esc(speaker.name+' · '+phrase)})
    photos.length=Math.min(photos.length,24)
  }
  if(browse){root.innerHTML=button('back','‹ 回到 '+esc(m.name)+' 身边','primary');return}
@@ -159,8 +213,8 @@ function paint(){
  const contact=btn('send','留言')+btn(m.here?'pickup':'drop',m.here?'接回家':'送入园','primary')
  let content=''
  if(mode==='photos')content='<p>本次打开期间的场景回顾 · 最多 24 张，退出或刷新后清空</p>'+ (photos.map(p=>p.html+'<p>'+p.title+'</p><p>'+p.text+'</p>').join('')||'<p>还没有抓拍。</p>')
- if(mode==='book')content='<div class="daily"><strong>一起长大的第 '+m.days+' 天</strong><p>小红花 '+m.stars+' 朵　作品 '+m.art.length+' 件</p></div><div class="tools">'+btn('art','看作品')+btn('diary','朋友与放学记录')+'</div>'+album(m)+quiltBook(v.quilt)+historyList(m.diary)
- if(mode==='family')content='<div class="tools">'+contact+btn('kid:'+m.id,'小机名片')+'</div>'+historyList(m.diary.filter(x=>['回信','留言'].includes(x.kind)))
+ if(mode==='book')content=book(m)+'<div class="tools">'+btn('art','看作品 · '+m.art.length)+btn('diary','朋友与放学记录')+'</div>'+album(m)+quiltBook(v.quilt)+walkBook()
+ if(mode==='family')content='<div class="tools">'+contact+btn('kid:'+m.id,'小机名片')+'</div>'+([...m.diary].reverse().filter(x=>['回信','留言'].includes(x.kind)).map(letter).join('')||'<p>还没有来信。</p>')
  if(mode==='watch')content='<div class="columns"><div>'+ (picHTML||'<div class="daily"><strong>'+(m.reports.length?'第 '+esc(m.reports.at(-1).day)+' 园日 · 离园小记':'还没入园')+'</strong><p>'+esc(m.reports.at(-1)?.text||'等待下一次入园')+'</p></div>')+'</div><div><div class="daily"><small>'+esc(m.grade)+' · '+esc(m.mood)+'</small><p><strong>'+esc(stage?v.lesson[0]:'放学啦')+'</strong></p><p>'+esc(stage?(v.demo&&!sceneStep?'大家正在介绍自己的小书包。':v.lesson[1]):'可以翻翻成长手册。')+'</p><small>'+esc(stage?'同场 '+group.length+' 位 · 点小朋友看名片':'')+'</small></div>'+
  (v.demo&&stage?'<div class="tools">'+button('auto',auto?'暂停':'播放')+button('talk','下一句')+btn('forward',sceneStep>=5?'放学啦':'下一节课','primary')+'</div>':'')+
  '<div class="tools">'+contact+'</div>'+(journal?'<p><small>最新记录 · '+esc(journal.kind)+'</small><br>'+esc(journal.msg)+'</p>':'')+'</div></div>'
@@ -171,6 +225,8 @@ root.onclick=e=>{
  if(!a)return
  if(a.dataset.go==='forward')turn=0
  if(a.dataset.go==='reset'){account='';turn=0}
+ if(a.dataset.leaf){selectedDay=Number(a.dataset.leaf);paint();return}
+ if(a.dataset.family==='book')selectedDay=null
  if(a.dataset.sticker){
   const item=moments(v.me).find(s=>s[1]===a.dataset.sticker)
   if(item)showSticker(item)
@@ -185,6 +241,7 @@ root.onclick=e=>{
  else mode=id
  paint()
 }
+document.addEventListener("walkstamp",()=>{if(mode==="book")paint()})
 document.addEventListener('click',e=>{
  const op=e.target.closest('[data-go]')?.dataset.go||''
  if(op.startsWith('find:')||op.startsWith('room:'))browse=true

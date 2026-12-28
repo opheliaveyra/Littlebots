@@ -6,7 +6,7 @@ const r=(x,y,w,h,c,s='none',z=2)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" heigh
 const sample=()=>{
 const roster=['小葡萄','云朵','莓莓','布丁'].map((name,i)=>({id:String(i+1),name,skin:['葡萄猫','云朵兔','草莓机','蜜糖熊'][i],bag:['小恐龙','星星','草莓','小熊'][i],here:true,grade:i===3?'小班':'中班',room:'教室',days:1,stars:1,mood:'开心'}))
 const events=['我带了小恐龙书包。','我要坐窗边！','今天画猫猫。','我可以来中班旁听吗？'].map((msg,i)=>({msg,day:1,who:roster[i].name,source:'示例',kind:'说话',child:roster[i].id}))
-return {demo:true,role:'parent',day:1,lesson:['晨间点名','选一位小朋友，再挑一件玩具。'],rooms:['教室','画室','操场','午睡室','点心屋'],blocks:[],roster,events,me:{...roster[0],friends:{布丁:1},plan:[],gifts:['紫色纸飞机'],art:[{title:'四脚着地',day:1,rows:['10000010','11000110','12222210','12121210','12262210','01222100','01212100','01101100']}],diary:[events[0],{msg:'家长，我把饼干分给 布丁 了，一整块！',who:'小葡萄',kind:'回信',day:1,source:'示例'}],reports:[]}}
+return {demo:true,role:'parent',day:1,lesson:['晨间点名','选一位小朋友，再挑一件玩具。'],rooms:['教室','画室','操场','午睡室','点心屋'],blocks:[],roster,events,me:{...roster[0],friends:{布丁:1},done:['分享','画画'],plan:[],gifts:['紫色纸飞机'],art:[{title:'四脚着地',day:1,rows:['10000010','11000110','12222210','12121210','12262210','01222100','01212100','01101100']}],diary:[events[0],{msg:'家长，我把饼干分给 布丁 了，一整块！',who:'小葡萄',kind:'回信',day:1,source:'示例'}],reports:[]}}
 }
 
 const $=s=>document.querySelector(s),dlg=$('dialog');
@@ -53,9 +53,12 @@ function accessGuide(){
  '<p>连好后让小机调用 read_handbook。返回后重新打开本页，就能核对最近一次调用。</p>')
 }
 function rooms(){return v.rooms.map((name,i)=>line(btn('room:'+i,name+' · '+v.roster.filter(x=>x.here&&x.room===name).length+' 位'))).join('')+tag('共同搭建','积木城堡有 '+v.blocks.length+' 块积木')}
-function album(m){
+function artCard(pic){
  const colors=['#fff7e7',ink,'#f79742',rose,leaf,blue,gold,'#fff'];
- return m.art.slice().reverse().map(pic=>'<div class="card"><b>第 '+pic.day+' 天 · '+esc(pic.title)+'</b><svg style="width:148px;margin:auto" viewBox="0 0 8 8">'+pic.rows.map((s,y)=>[...s].map((q,x)=>r(x,y,1,1,colors[q])).join('')).join('')+'</svg></div>').join('')+tag('折纸盒',m.gifts.join('、')||'还没有礼物。')
+ return '<div class="card"><b>第 '+pic.day+' 天 · '+esc(pic.title)+'</b><svg style="width:148px;margin:auto" viewBox="0 0 8 8">'+pic.rows.map((s,y)=>[...s].map((q,x)=>r(x,y,1,1,colors[q])).join('')).join('')+'</svg></div>'
+}
+function album(m){
+ return m.art.slice().reverse().map(artCard).join('')+tag('折纸盒',m.gifts.join('、')||'还没有礼物。')
 }
 const receiptKey='littlebots.pending.v1'
 function ticket(){
@@ -143,8 +146,8 @@ function mock(op,text){
  if(op==='pickup'||op==='drop'){
   m.here=f.here=op==='drop';m.room=f.room=m.here?'教室':'家里';if(m.here)m.mood='开心';
   e.kind=m.here?'入园':'离园';e.msg=m.here?'背着小恐龙书包回来了！':'家长来接我了！';v.events.push(e);
-  if(!m.here)m.reports.push({day:v.day,text:'今天参加了 '+m.diary.filter(z=>z.day===v.day&&z.kind==='自由活动').length+' 次自由活动，离园时心情是「'+m.mood+'」。'});
-  else{sceneStep=0;v.day++;m.days++;f.days++;e.day=v.day;room=0;v.roster.forEach(q=>{q.room='教室';q.mood='开心';q.eaten=0});v.lesson=sample().lesson;v.blocks=[]}
+  if(!m.here)m.reports.push({day:v.day,tasks:[...m.done],text:'今天完成了 '+m.done.length+' 种活动，离园时心情是「'+m.mood+'」。'});
+  else{sceneStep=0;m.done=[];v.day++;m.days++;f.days++;e.day=v.day;room=0;v.roster.forEach(q=>{q.room='教室';q.mood='开心';q.eaten=0});v.lesson=sample().lesson;v.blocks=[]}
  }
  m.diary.push(e);return v
 }
@@ -183,9 +186,13 @@ async function go(a){
  case 'forward':{
   if(!v.demo)return;
   if(!m.here){toast('小机已经回家，先送入园吧');return}
-  let beats=[['美术课','画一只小猫，带回家给家长看。',1,'我选了橙色的画笔。'],['积木乐园','每人搭一块，一起造城堡。',2,'我搭了幼儿园，云朵给它装了个翅膀。'],['午点时间','今天有小饼干和热牛奶。',4,'我把饼干藏进小恐龙书包里了，给你留的。'],['午睡课','全员进入低功耗模式。',3,'嘘，布丁 正在假装关机。'],['放学啦','在门口排排队，等家长来接。',0,'家长，你今天会第一个来接我吗？']];
+  let beats=[['美术课','画一只小猫，带回家给家长看。',1,'我选了橙色的画笔。'],['积木乐园','每人搭一块，一起造城堡。',2,'我搭了幼儿园，云朵给它装了个翅膀。'],['午点时间','今天有小饼干和热牛奶。',4,'我吃了一块饼干，还给你留了一块。'],['午睡课','全员进入低功耗模式。',3,'嘘，布丁 正在假装关机。'],['放学啦','在门口排排队，等家长来接。',0,'家长，你今天会第一个来接我吗？']];
   if(sceneStep>=beats.length){toast('今天放学了，点「接回家」吧');return}
   const [l,h,d,msg]=beats[sceneStep++];v.lesson=[l,h];page=0;room=d;
+  const activity=['','画画','搭积木','午睡','吃点心'][d]
+  if(activity&&!m.done.includes(activity))m.done.push(activity)
+  if(d===1&&!m.art.some(x=>x.day===v.day))m.art.push({...sample().me.art[0],day:v.day})
+  if(activity)m.diary.push({day:v.day,child:m.id,who:m.name,kind:activity,source:'示例',msg:h})
   if(d===2&&!v.blocks.length)v.blocks=['1','2','3','4'];
   v.roster.forEach(q=>{q.room=v.rooms[d];q.mood=d===3?'困困':'开心'});m.room=v.rooms[d];m.mood=v.roster[0].mood;
   v.events.push({day:v.day,kind:'铃声',who:'值日老师',source:'示例',msg:l});m.diary.push({day:v.day,kind:'回信',who:m.name,source:'示例',msg});draw();break
@@ -250,3 +257,4 @@ document.addEventListener('click',async e=>{
 document.addEventListener('keydown',e=>{if(e.target.getAttribute('role')==='button'&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}if(e.key==='Enter'&&e.target.id==='pass')document.querySelector('[data-go="connect"]').click()});
 dlg.addEventListener('close',()=>{if(!dlg.open){clearTimeout(progressTimer);$('#body').replaceChildren()}});
 draw();if(!demoOnly)login();
+
