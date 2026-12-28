@@ -108,5 +108,4 @@
  new MutationObserver(()=>{
    if(d.open&&scene<0&&signature!==JSON.stringify(v.roster.filter(k=>k.here&&v.rooms.includes(k.room))))render()
  }).observe(document.querySelector('#feed'),{childList:true})
- if(demoOnly)map()
 })()
