@@ -1,0 +1,6 @@
+Kenney • Interface Sounds (2020), CC0 1.0
+https://kenney.nl/assets/interface-sounds
+WAV conversion by Calinou, CC0 1.0
+https://github.com/Calinou/kenney-interface-sounds/tree/master/addons/kenney_interface_sounds
+https://creativecommons.org/publicdomain/zero/1.0/
+Original WAVs. Effects mixed and pitch-adjusted at playback.
