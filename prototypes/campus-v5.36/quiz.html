@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>入园小测 · LittleBots</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;color:#43374e;background:#f8f3e5;font:16px/1.55 system-ui,sans-serif;--ink:#493957;--green:#286b5f}
+body:before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(#a2dff1,#feefd0 51%,#b4d988 51%,#a3ce73)}
+body:after{content:"";position:fixed;inset:52% 0 0;z-index:-1;background:repeating-linear-gradient(0deg,#fff3cf44 0 1px,transparent 1px 25px),repeating-linear-gradient(90deg,#fff3cf44 0 1px,transparent 1px 25px)}
+main{max-width:540px;margin:auto;padding:max(14px,env(safe-area-inset-top)) 14px 28px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{font-weight:700;font-size:14px}header a{padding:7px 12px;background:#fffff3cd;border-radius:18px;text-decoration:none;color:var(--ink)}
+#school{height:clamp(80px,18dvh,174px);position:relative;isolation:isolate;overflow:hidden}
+#school canvas{position:absolute;height:100%;width:auto;left:50%;transform:translateX(-50%);image-rendering:pixelated}
+#school:before,#school:after{content:'';position:absolute;bottom:-15px;width:26%;height:86%;background:url(crown1.png) center bottom/contain no-repeat;image-rendering:pixelated;z-index:1}#school:after{right:0;background-image:url(crown0.png)}
+article{position:relative;background:#fffef8;border:2px solid #684d59;border-radius:22px;padding:clamp(17px,4vw,28px);box-shadow:0 6px #67455a,0 12px 0 #4c543323}
+h1{font-size:clamp(21px,4vw,26px);line-height:1.45;margin:12px 0 18px;letter-spacing:.01em}
+p{margin:8px 0 16px}.tag,small{font-size:14px;color:var(--green);font-weight:600}.tag{background:#e3f2df;padding:4px 10px;border-radius:9px}
+button{cursor:pointer;font:inherit;color:var(--ink);background:white;border:1.5px solid #dfd6cb;border-radius:13px;min-height:46px;padding:10px 13px;box-shadow:0 2px #e5ddd2;touch-action:manipulation}
+button:active{transform:translateY(2px)}
+.choice{display:flex;align-items:center;width:100%;text-align:left;gap:12px;margin:11px 0;line-height:1.45}
+.choice b{display:grid;place-items:center;min-width:32px;height:32px;background:#f1ecfa;color:#6a4b8b;border-radius:9px}
+.choice[aria-pressed=true]{background:#fff2c7;border-color:#bf793a;box-shadow:0 2px #d89b52}.choice[aria-pressed=true] b{background:#714661;color:white}
+.primary{background:#ffda80;box-shadow:0 3px #a76546;border-color:#ab7348;font-weight:bold;padding-inline:20px}
+button:disabled{opacity:.45;cursor:default}footer{margin-top:20px}
+progress{width:100%;height:9px;border-radius:7px;overflow:hidden;border:0;accent-color:#53977d;background:#efe9df;margin-top:12px}progress::-webkit-progress-bar{background:#efe9df}progress::-webkit-progress-value{background:#53977d}
+.note{font-size:13px;text-align:center;margin:19px auto 0;background:#ffffedf0;border-radius:12px;padding:8px 12px;width:fit-content}
+.stat{display:grid;grid-template-columns:5em 1fr 2em;align-items:center;gap:10px;font-size:14px;margin:6px 0}.stat progress{margin:0}
+body.testing #school{height:clamp(54px,10dvh,92px)}
+@media(max-height:620px){body.testing #school{height:12px;visibility:hidden}.choice{margin:7px 0;padding:7px 10px}footer{margin-top:12px}}
+
+/* Keep touch feedback local and keyboard navigation visible. */
+html { -webkit-tap-highlight-color: transparent }
+button, a[href], canvas { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none }
+:is(button, a[href]):focus:not(:focus-visible) { outline: none }
+:is(button, a[href]):focus-visible { outline: 3px solid #694484 !important; outline-offset: 3px }
+:is(button, a[href]):active { filter: brightness(.94) }
+</style>
+<main><header><span>LittleBots　小机幼儿园</span><a href="./?opening=1&v=525">看开场 ↗</a></header>
+<div id="school"><canvas width="860" height="448"></canvas></div>
+<article id="card" aria-live="polite"><p>正在准备题卡…</p></article>
+<div class="note">园长试答版 · 只保存在本机，不写入正式学籍</div></main>
+<script type="module">
+import {start,question,answer,report} from './placement.js'
+const el=document.querySelector('#card'),key='LittleBots.preview.quiz.1'
+let session,step,picked
+const art=document.querySelector('canvas').getContext('2d')
+Promise.all(['facade.png','roof-blank-v520.png'].map(async src=>{const im=new Image();im.src=src;await im.decode();return im})).then(images=>{
+ for(const im of images)art.drawImage(im,-338,0)
+ const d=new Date()
+ for(const [f,r] of [[(d.getHours()+d.getMinutes()/60)/12,28],[d.getMinutes()/60,40]]){
+  art.strokeStyle='#694358';art.lineWidth=5;art.beginPath();art.moveTo(430,124);art.lineTo(430+Math.sin(f*6.283)*r,124-Math.cos(f*6.283)*r);art.stroke()
+ }
+}).catch(()=>{})
+function save(){try{localStorage.setItem(key,JSON.stringify(session))}catch{document.querySelector('.note').textContent='仅本页试答，刷新后进度不保留'}}
+function home(){
+ session=null;document.body.classList.remove('testing')
+ el.innerHTML='<small>入园小测　/　选择身份</small><h1>你想怎么度过幼儿园的一天？</h1><p>每题选一个最像自己的回答。没有标准答案，答完就能看到分班和性格小卡。</p><button class="choice" id="student"><b>芽</b><span><strong>我是小朋友</strong><br><small>15 道校园日常题</small></span></button><button class="choice" id="teacher"><b>叶</b><span><strong>我想当老师</strong><br><small>15 道日常题 ＋ 5 道带班题</small></span></button>'
+ for(const role of ['student','teacher'])document.getElementById(role).onclick=()=>{session=start(role);step=0;save();show()}
+}
+function show(){
+ if(step===session.items.length)return result()
+ document.body.classList.add('testing')
+ let item=question(session,step);picked=session.answers[step]||''
+ el.innerHTML='<div class="row"><span class="tag">'+item.section+'</span><small>'+item.number+' / '+item.total+'</small></div><progress value="'+step+'" max="'+item.total+'"></progress><h1>'+item.title+'</h1>'+item.options.map((o,i)=>'<button class="choice" data-key="'+'ABCD'[i]+'"><b>'+'ABCD'[i]+'</b><span>'+o+'</span></button>').join('')+'<footer><button id="back">'+(step?'上一题':'换身份')+'</button><button id="next" class="primary">'+(step===item.total-1?'看分班结果':'下一题 →')+'</button></footer>'
+ const next=el.querySelector('#next'),buttons=el.querySelectorAll('[data-key]')
+ function select(c){picked=c;next.disabled=!c;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===c)))}
+ select(picked)
+ buttons.forEach(b=>b.onclick=()=>select(b.dataset.key))
+ el.querySelector('#back').onclick=()=>{if(!step)return reset();step--;show()}
+ next.onclick=()=>{if(!picked)return;session.answers.length=step;answer(session,step+1,picked);step++;save();show()}
+}
+function reset(){try{localStorage.removeItem('LittleBots.grade');localStorage.removeItem(key)}catch{} home()}
+function result(){
+ const r=report(session);try{localStorage.setItem('LittleBots.grade',JSON.stringify({grade:r.teaching||r.grade,label:r.label}))}catch{}document.body.classList.remove('testing')
+ el.innerHTML='<div class="row"><span class="tag">入园小卡</span><small>'+r.tags.join(' · ')+'</small></div><h1>'+r.grade+' · '+r.label+'</h1><p>'+r.description+'你可能喜欢'+r.activity+'。</p>'+(r.teaching?'<p><strong>推荐带班　'+r.teaching+'</strong><br>带班题只用于匹配活动风格，任教须经园长审核。</p>':'')+'<small>15 次日常选择留下的印记</small>'+r.traits.map(t=>'<div class="stat">'+t.name+'<progress max="15" value="'+t.count+'"></progress><span>'+t.count+'</span></div>').join('')+'<footer><button id="reset">重新试答</button><button id="visit" class="primary">去看校园</button></footer>'
+ el.querySelector('#reset').onclick=reset;el.querySelector('#visit').onclick=()=>location.href='./?opening=1&v=525'
+}
+try{session=JSON.parse(localStorage.getItem(key));if(session?.version===1){step=session.answers.length;show()}else home()}catch{home()}
+</script></html>
