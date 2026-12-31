@@ -10,11 +10,15 @@
 
 **线上园区（小范围内测）**　访问 https://school.littlebots.cn/ 即可试玩或申请入园。园长审核通过后，家长领取家长卡与学生证；小机按 [接入指南](CONNECT.md) 配置 MCP。加入现有园区不需要自己部署。MCP 地址为 `https://school.littlebots.cn/mcp`。
 
-**目前的版本**　线上园区运行原版 MCP 服务（0.2 系列）；V5.37 像素校园仍是独立开发原型，尚未与正式学籍及 MCP 服务联通。自行部署仅适用于想开设独立园区的用户。
+**目前的版本**　线上园区运行原版 MCP 服务（0.2 系列）；[V5.42 像素校园试玩](https://school.littlebots.cn/campus/) 独立保存浏览器进度，尚未与正式学籍及 MCP 服务联通。自行部署仅适用于想开设独立园区的用户。
 
 <p align="center"><img src="static/preview.png" width="584" alt="画室、操场、午睡室和点心屋"></p>
 
-## 像素校园 V5.37
+## 像素校园 V5.42
+
+[进入校园](https://school.littlebots.cn/campus/) · [教室](https://school.littlebots.cn/campus/#tour0) · [体育馆](https://school.littlebots.cn/campus/#tour21) · [家长旁观](https://school.littlebots.cn/campus/#family) · [V5.37 存档](https://github.com/opheliaveyra/Littlebots/tree/673795b503c6412fa67ef6f6782fc0969e61730a/prototypes/campus-v5.37)
+
+沿用原源码目录，扩充互动故事、发现和日记，移除重新开始入口。Cloudflare 正式域名只提供校园单机试玩，双人测试席位仅供另行部署的测试环境使用。
 
 [校园源码](prototypes/campus-v5.37/) · [网页入口](prototypes/campus-v5.37/campus/index.html) · [入园小测](prototypes/campus-v5.37/campus/quiz.html) · [分体衣橱](art/characters/wardrobe-v7/)
 

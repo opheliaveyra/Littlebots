@@ -20,3 +20,33 @@ for(let path of fs.readdirSync('campus',{recursive:true})){
  assert.ok(Buffer.from(await res.arrayBuffer()).equals(fs.readFileSync('campus/'+path)))
 }
 console.log('public snapshot, wave, privacy, bounds and all assets OK')
+
+// Check authored content by field. Do not count keys, titles of props or generated combinations.
+const {runInNewContext}=await import('node:vm')
+const source=fs.readFileSync('campus/campus-stories.js','utf8')
+const {air,objects,thoughts,conversations,sports}=runInNewContext(source+'\ncampusStories')
+const phrases=new Set()
+function countCopy(lines,n){
+ assert.equal(lines.length,n)
+ assert.equal(new Set(lines).size,n)
+ for(const line of lines){assert.ok(line.trim());phrases.add(line)}
+}
+assert.equal(air.length,23)
+for(const row of air)countCopy(row,8)
+assert.equal(objects.length,172)
+assert.equal(thoughts.size,149)
+assert.equal(conversations.size,198)
+assert.equal(sports.size,26)
+for(const [key,...items] of objects){
+ assert.ok(conversations.has(key))
+ countCopy(items,3)
+ if(thoughts.has(key))countCopy([items[0],...thoughts.get(key)],8)
+}
+for(const [key,lines] of sports){
+ assert.ok(conversations.has('运动·'+key))
+ countCopy(lines,17)
+}
+for(const lines of conversations.values())countCopy(lines,4)
+const han=[...phrases].join('').match(/\p{Script=Han}/gu).length
+assert.ok(han>=50000)
+console.log(phrases.size,'unique text fields,',han,'Han characters')

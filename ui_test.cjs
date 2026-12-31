@@ -29,7 +29,7 @@ const scenarios=`
  for(let i=0;i<5;i++)await go('next')
  for(let i=0;i<4;i++)await go('forward')
  await go('pickup');assert(!v.me.here);await go('drop');assert(v.me.here);assert.equal(v.day,2)
- await go('reset')
+ await go('logout')
 for(let i=1;i<5;i++){
  await go('room:'+i);await go('visit');await go('activity')
  assert(v.me.room===v.rooms[i]);assert($('#room').innerHTML.includes("static/room"+i+".png"))
@@ -40,7 +40,7 @@ for(let i=1;i<5;i++){
 }
 await go('pickup');await go('drop');assert.equal(v.roster[0].eaten,0)
 for(let i of [1,2,4,3,0]){await go('forward');assert.equal(room,i)}
-await go('reset');assert.equal(v.day,1);assert.equal(room,0)
+await go('logout');assert.equal(v.day,1);assert.equal(room,0)
 // Every species and expression uses a distinct, bounded 64px avatar.
 // Exercise wardrobe selection, saving and resetting separately from eye type.
 const base={...presets[4],h:5,e:0,a:0,face:0};

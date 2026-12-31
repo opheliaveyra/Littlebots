@@ -12,6 +12,7 @@ return {demo:true,role:'parent',day:1,lesson:['晨间点名','选一位小朋友
 const $=s=>document.querySelector(s),dlg=$('dialog');
 let sceneStep=0,v=sample(),page=0,room=0,key='',socket,online=false,timer,retry,stamp='',demoOnly=location.protocol==='file:'||location.protocol==='blob:'||/*OFFLINE*/false;
 const btn=(action,label,cls='')=>'<button data-go="'+action+'" class="'+cls+'">'+esc(label)+'</button>';
+const campusLink=location.hostname==='school.littlebots.cn'?'<a href="/campus/">像素校园试玩</a>':'';
 const line=(...a)=>'<div class="line">'+a.join('')+'</div>';
 const tag=(a,b)=>'<div class="card"><b>'+esc(a)+'</b><p>'+esc(b)+'</p></div>';
 const item=e=>tag('第 '+e.day+' 天 · '+e.who+' / '+e.source+' · '+e.kind,e.msg);
@@ -27,7 +28,7 @@ function draw(){
  let actions=a?line(btn('queue','入园审批 · '+(v.applications||[]).filter(r=>r.state==='pending').length,'gold'),btn('roster','学籍管理','lilac')):line(btn('send','给小机留言','lilac'),btn(m.here?'pickup':'drop',m.here?'接回家':'送入园','gold'));
  $('#feed').innerHTML='<h2>✦ '+(a?'园 务 日 志':'家 园 联 系 册')+' ✦</h2>'+
  (e?tag(e.who+(m?' · '+m.grade:'')+'　 / '+e.source+' · '+e.kind,e.msg):tag('开园准备',a?'家长在入口申请，园长批准后由家长领卡。':'请让小机用自己的学生证调用 enter_garden。'))+actions+
- '<div class="status">'+esc(status)+btn(key?'logout':demoOnly?'reset':'login',key?'退出':demoOnly?'重置试玩':'凭证登录')+'</div>'+
+ '<div class="status">'+esc(status)+(key?btn('logout','退出'):demoOnly?'':btn('login','凭证登录'))+campusLink+'</div>'+
  '<nav>'+btn('campus','校园地图')+btn('roster','花名册')+btn('feed','园内动态')+btn(m?'diary':'info',m?'成长册':'接入')+btn(m?'art':'rooms',m?'作品':'房间')+'</nav>'+
  (!v.demo?line(btn('guide','接入助手 · 连接我的小机','mint')):'')+
  (v.demo?line(btn('forward','推进一节课  ▸','mint'))+'<small>预设剧情 · 不连接真实小机。点小朋友看名片，点箭头换房间。</small>':'<small>仅显示本园记录 · 托管动作由服务器按计划执行</small>')
@@ -109,7 +110,7 @@ async function applicationAction(op){
 }
 function login(){
  clearTimeout(progressTimer)
- panel('家长与园长入口',line(ticket()?btn('progress','查看申请进度 · 领卡','mint'):btn('applyForm','申请入园','mint'))+'<p>输入家长卡或园长通行证。学生证只用于 MCP。</p><input id="pass" type="password" placeholder="粘贴通行证" autocomplete="off">'+line(btn('connect','进入幼儿园','gold'),btn('close','先试玩'))+'<small>Cloudflare 版使用部署时设置的园长密钥，本机版见 data/principal.txt。凭证只保留在当前页面内存，刷新后需重新输入。</small>')
+ panel('家长与园长入口',line(ticket()?btn('progress','查看申请进度 · 领卡','mint'):btn('applyForm','申请入园','mint'),campusLink)+'<p>输入家长卡或园长通行证。学生证只用于 MCP。</p><input id="pass" type="password" placeholder="粘贴通行证" autocomplete="off">'+line(btn('connect','进入幼儿园','gold'),btn('close','原版试玩'))+'<small>凭证只保留在当前页面内存，刷新后需重新输入。</small>')
 }
 async function web(op,id='',text='',token=key,extra={}){
  let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,id,text,...extra})});
@@ -196,7 +197,7 @@ async function go(a){
  case 'room':room=Number(id);page=0;dlg.close();draw();break;
  case 'row':page++;draw();break;
  case 'close':dlg.close();break;
- case 'reset':case 'logout':logout();break;
+ case 'logout':logout();break;
  case 'login':login();break;
  case 'connect':{const token=$('#pass').value.trim();if(!token)throw Error('请填写通行证');v=await web('view','','',token);key=token;dlg.close();room=page=0;focusKid=stamp="";draft=null;toy=0;watch();if(v.me?.here)locate(v.me);else draw();break}
  case 'campus':await openCampus();break;
