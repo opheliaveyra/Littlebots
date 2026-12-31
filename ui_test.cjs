@@ -145,7 +145,18 @@ assert(!ticket())
 const shortTicket='lb.'+'a'.repeat(64)
 v={...sample(),demo:false,cloud:true,seq:10};key='parent-token';web=async (op,id,t,token)=>{assert.equal(op,'live_ticket');assert.equal(token,'parent-token');return {ticket:shortTicket}}
 await watch();assert.equal(socket.protocol,shortTicket);socket.onopen();assert.equal(socket.messages.length,0)
-const oldSocket=socket;logout();assert(oldSocket.closed)
+// The observer snapshot is a read-only allowlist. Never forward account cards,
+ // private diary, admissions receipts, or unnamed application placeholders.
+ v.roster[0].parent='parent-secret';v.roster[0].agent='student-secret';
+ v.roster[0].diary=[{msg:'private diary'}];v.roster.push({id:'99',name:''});
+ v.applications=[{proof:'private receipt'}]
+ const snap=officialSnapshot(),serialized=JSON.stringify(snap)
+ assert.equal(snap.own,String(v.me.id));assert.equal(snap.pupils.length,4)
+ assert(!serialized.includes('secret'));assert(!serialized.includes('private'))
+ assert.equal(snap.pupils[0].name,v.roster[0].name)
+ const oldSocket=socket;logout();assert(oldSocket.closed)
+ assert.equal(officialSnapshot(),null)
+ console.log('PASS: observer receives only public roster information')
 console.log('PASS: cloud realtime uses a short-lived ticket rather than a parent card')
 console.log('PASS: request, approve, revoke, reopen and claim')
 console.log('PASS: rooms, toys, wardrobe, schedule, pagination and roles')

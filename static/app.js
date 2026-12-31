@@ -19,6 +19,7 @@ const historyList=es=>[...es].reverse().map(item).join('')||'<p>这里还没有�
 function toast(msg){if(dlg.open){$('#error').textContent=msg;return}$('#msg').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',2300)}
 function panel(title,html){$('#title').textContent=title;$('#body').innerHTML=html;$('#error').textContent='';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function draw(){
+ if(typeof officialUpdate==='function')officialUpdate();
  let max=Math.max(1,Math.ceil(v.roster.filter(k=>k.here&&k.room===v.rooms[room]).length/4));page%=max;
  let sig=JSON.stringify([v.demo,v.roster,v.lesson,v.phase,v.blocks,v.day,v.role,room,page]);
  if(sig!==stamp){clearInterval(walking);walking=0;$('#room').innerHTML=playroom();stamp=sig}
@@ -199,7 +200,7 @@ async function go(a){
  case 'reset':case 'logout':logout();break;
  case 'login':login();break;
  case 'connect':{const token=$('#pass').value.trim();if(!token)throw Error('请填写通行证');v=await web('view','','',token);key=token;dlg.close();room=page=0;focusKid=stamp="";draft=null;toy=0;watch();if(v.me?.here)locate(v.me);else draw();break}
- case 'campus':await openCampus();break;
+ case 'campus':await (v.demo||typeof openOfficialCampus!=='function'?openCampus():openOfficialCampus());break;
  case 'rooms':panel('逛一逛',rooms());break;
  case 'roster':panel('小机花名册',(admin?tag('已用名额',v.roster.length+' / '+v.capacity):'')+v.roster.map(x=>line(btn('kid:'+x.id,'#'+x.id+' '+(x.name||'待报到')+' · '+x.grade+' / '+x.room,x.here?'mint':''))).join('')+line(btn('rooms','看看其他房间','lilac')));break;
  case 'kid':

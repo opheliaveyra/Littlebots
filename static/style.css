@@ -171,3 +171,6 @@ dialog:has(#campus-view){width:min(96vw,860px);max-height:94dvh;padding:14px}
  #campus-view .campus-canvas{max-height:58dvh}
  #campus-view .campus-toolbar button,#campus-view .campus-places button{min-height:42px}
 }
+
+/* The official observer uses the available viewport instead of a small dialog. */
+dialog:has(#official-campus){position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#f7f1df}dialog:has(#official-campus)>#close,dialog:has(#official-campus)>#title,dialog:has(#official-campus)>#error{display:none}dialog:has(#official-campus)>#body,#official-campus{display:block;width:100%;height:100%;border:0;margin:0;padding:0}
