@@ -1,5 +1,5 @@
 const pixels={"horse": [2, 109, 44, 25, 48, 8], "pin": [10, 2, 12, 28, 32, 6], "bear": [10, 4, 28, 40, 48, 1], "car": [2, 71, 28, 17, 32, 1], "train": [2, 110, 44, 21, 48, 1], "blocks": [6, 3, 36, 36, 48, 1], "bot": [11, 4, 26, 40, 48, 8], "locker": [20, 10, 19, 50, 64, 6], "pen": [9, 4, 14, 26, 32, 1], "lamp": [6, 69, 20, 21, 32, 1], "water": [16, 3, 16, 40, 48, 1], "paper": [4, 68, 24, 20, 32, 1], "plant": [15, 7, 17, 36, 48, 1], "drum": [3, 34, 26, 27, 32, 1], "guitar": [22, 2, 20, 60, 64, 1], "harp": [18, 66, 27, 60, 64, 1], "trumpet": [11, 2, 10, 28, 32, 1], "violin": [16, 2, 16, 44, 48, 1], "bell": [10, 14, 44, 38, 64, 8]}
-const layers=['lawn','foundation','facade','roof','crown0','crown1','crown2','indoor',...Object.keys(pixels)].map(n=>{let im=new Image();im.src=n+'.png';return im})
+const layers=['lawn','foundation','facade','roof-blank-v520','crown0','crown1','crown2','indoor',...Object.keys(pixels)].map(n=>{let im=new Image();im.src=n+'.png';return im})
 const forest=[]
 for(let x=67;x<1495;x+=48)forest.push([x,125+Math.round(Math.sin(x)*7)])
 for(let y=183;y<966;y+=55)for(let x of [64,1471])forest.push([x,y])

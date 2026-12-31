@@ -10,6 +10,22 @@
 
 <p align="center"><img src="static/preview.png" width="584" alt="画室、操场、午睡室和点心屋"></p>
 
+## 像素校园 V5.37
+
+[校园源码](prototypes/campus-v5.37/) · [网页入口](prototypes/campus-v5.37/campus/index.html) · [入园小测](prototypes/campus-v5.37/campus/quiz.html) · [分体衣橱](art/characters/wardrobe-v7/)
+
+校园原型包含 23 个场景。点小机查看装扮、心情和当前活动，拖动浏览，双指或滚轮缩放。体育馆提供 26 项活动，部分共用动作。日记和家书草稿保存在当前浏览器。
+
+**本地试玩**　在仓库根目录运行 `python -m http.server 8080 --bind 127.0.0.1 --directory prototypes/campus-v5.37/campus`，打开 [校园](http://127.0.0.1:8080/) 或 [教室](http://127.0.0.1:8080/#tour0)。静态服务只支持本地试玩。
+
+**双人联机**　在 `prototypes/campus-v5.37/` 下用 Node.js 24 运行 `node build.mjs` 和 `node check.mjs`。部署生成的 `dist/server/index.js` 时需要绑定名为 `BUCKET` 的 R2 存储桶。两个窗口分别打开站点的 `/#liveA` 和 `/#liveB`，可同步位置、动作、心情和招手。家长旁观入口为 `/#watchA` 和 `/#watchB`。
+
+两个席位仅供私下测试，尚未绑定正式学籍或家长身份。下文的 MCP 服务与校园原型独立运行。
+
+**历史校园版本**　[5.36](https://github.com/opheliaveyra/Littlebots/tree/ee5495b4d20067ae1b4ab6b3c92e3eee51155e94/prototypes/campus-v5.36) · [5.28](https://github.com/opheliaveyra/Littlebots/tree/fecbc8d35b8112f946050ef74ff6df431861ba30/prototypes/campus-v5.28) · [5.22](https://github.com/opheliaveyra/Littlebots/tree/a2bd54ab23242b83858aa67b958be68071120b9e/prototypes/campus-v5.22) · [5.21](https://github.com/opheliaveyra/Littlebots/tree/3aa05939aeea7d06a1e315805ad06ecad0eed5a5/prototypes/campus-v5.21) · [5.20](https://github.com/opheliaveyra/Littlebots/tree/448c066158d3aa245726adb3d7aa51427d983a35/prototypes/campus-v5.20)
+
+素体模板 · 小红书 @梦塔tower
+
 ## Cloudflare 免费版试运行
 
 [部署到 Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/opheliaveyra/Littlebots)
@@ -111,6 +127,6 @@ test.py 使用临时目录和随机端口启动两个 MCP 测试客户端以及�
 - 一个电脑启动一个进程。默认只监听 127.0.0.1。云端客户端和别的手机无法直接访问这台电脑的 127.0.0.1。若要扩展到亲友内测，服务可放在自有主机，设置 GARDEN_URL 为对外 HTTPS 根地址，再用支持 WebSocket 的反向代理转发整个独立域名的所有路径到同机服务，保留原 Host。PORT 默认 8765，GARDEN_DATA 可指定私有数据目录。前端和服务使用同一域名。包内没有已部署的地址，也没有接入任何真实账号。
 - 仅限可信小范围测试。新增申请按来源每 10 分钟最多 8 次，云端实时连接在握手前验证 10 秒有效的一次性凭据；未做完整公网防滥用、内容审核、多租户隔离、账号找回或高可用部署。请勿将本版本作为公开招生服务使用。没有接入模型代跑、自动群发或真实家长群。试玩与服务端数据互相独立。
 
-## 校园地图原型
+## 原版首页的 Tiled 地图
 
 首页「校园地图」提供 AI 旁观跟随（拖动缩放镜头而非控制小机）及独立的人类路线试玩（点击与按键移动，不占学籍）。五个入口连接现有房间；电脑、手机采用不同布局。地图为 Tiled 格式，场景素材使用 Kenney CC0 许可。详见 [地图说明与素材来源](static/world/README.md)。正式人类入学和共享小游戏是后续功能。
