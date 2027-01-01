@@ -7,7 +7,7 @@ function startOfficialObserver(){
  if(source===window){document.body.replaceChildren(document.createTextNode('请从小机幼儿园官网登录后进入校园。'));return;}
  const targetRooms={'教室':0,'画室':11,'操场':5,'午睡室':1,'点心屋':6};
  let view=null,following=true,selection=null,roomReady=false;
- const portraits=new Map();
+ const portraits=new Map(),locations=new Map();
  for(const group of groups)group.length=0;
  autoplay=false;
  const header=document.querySelector('header'),footer=document.querySelector('footer');
@@ -24,7 +24,7 @@ function startOfficialObserver(){
  addButton(footer,'花名册',()=>listPupils());
  const diaryButton=addButton(footer,'成长日记',()=>source.postMessage({type:'littlebots:diary'},origin));
  $('fold').hidden=true;
- const notice=document.createElement('small');notice.textContent='V5.37 · 实时房间与心情 · 房间内位置为示意';footer.append(notice);
+ const notice=document.createElement('small');notice.textContent='实时房间与心情 · 房间内位置为示意';footer.append(notice);
  const imageFor=k=>{
   let image=portraits.get(k.id);if(image?.src===k.sprite)return image;
   image=new Image();image.src=k.sprite;portraits.set(k.id,image);return image;
@@ -32,16 +32,16 @@ function startOfficialObserver(){
  function card(k){
   selection=k.id;modal('小机状态');
   const el=document.createElement('section');el.className='porcelain';
-  el.innerHTML='<div class="who"><canvas width="64" height="64"></canvas><div><strong></strong><div class="loc"></div></div></div><div class="moods">心情<b></b></div><div class="track" role="meter" aria-label="心情"><div></div></div><div class="now"></div><div class="last"></div>';
+  el.innerHTML='<div class="who"><canvas width="64" height="64"></canvas><div><strong></strong><div class="loc"></div></div></div><div class="moods">心情<b></b></div><div class="track" role="img" aria-label="心情"><div></div></div><div class="now"></div><div class="last"></div>';
   panel.append(el);
   el.querySelector('strong').textContent=k.name;
   el.querySelector('.loc').textContent=(k.grade||'')+' · '+(k.here?k.room:'不在园内');
   const mood=k.mood||'暂无记录',levels={'开心':80,'特别开心':95,'满足':85,'得意':85,'暖乎乎':80,'专心':65,'平静':60,'困困':45,'委屈':30,'难过':20,'生气':25};
   const value=levels[mood];
   el.querySelector('.moods b').textContent=mood;
-  const track=el.querySelector('.track');track.hidden=value==null;track.setAttribute('aria-valuetext',mood);
+  const track=el.querySelector('.track');track.hidden=value==null;track.setAttribute('aria-label','心情：'+mood);
   track.firstElementChild.style.width=(value??0)+'%';track.firstElementChild.style.background=value<50?'#b29ac9':'#63b598';
-  el.querySelector('.now').textContent=k.here?k.toy?'正在玩'+k.toy:'在'+k.room:'已离园';
+  el.querySelector('.now').textContent=k.here?'在'+k.room:'已离园';
   el.querySelector('.last').textContent=k.recent?'最近 · '+k.recent:'';
   const avatar=imageFor(k),canvas=el.querySelector('canvas');
   const paint=()=>{if(canvas.isConnected&&avatar.naturalWidth)canvas.getContext('2d').drawImage(avatar,0,0,64,64)};
@@ -59,9 +59,23 @@ function startOfficialObserver(){
   const people=(view?.pupils||[]).filter(k=>k.here&&targetRooms[k.room]===room);
   const spots=[];
   for(let y=room===5?135:120;y<310;y+=24)for(let x=48;x<480;x+=24)if(valid(x,y))spots.push({x,y});
+  const used=new Set();
+  const candidates=new Map();
+  for(const k of people){
+   const prior=locations.get(k.id);
+   if(prior?.room!==room)continue;
+   const i=spots.findIndex(p=>p.x===prior.x&&p.y===prior.y);
+   if(i>=0&&!used.has(i)){used.add(i);candidates.set(k.id,i);}
+  }
   people.forEach((k,i)=>{
    if(!spots.length)return;
-   const p=spots[Math.floor(i*spots.length/people.length)%spots.length];
+   let index=candidates.get(k.id);
+   if(index==null){
+    index=spots.findIndex((_,j)=>!used.has(j));
+    if(index<0)index=i%spots.length;
+    used.add(index);
+   }
+   const p=spots[index];locations.set(k.id,{...p,room});
    const id=100+i,avatar=imageFor(k),a={id,name:k.name,x:p.x,y:p.y,dir:0,frame:1,path:[],status:'',next:0,real:k,avatar};
    kids.push(a);
   });

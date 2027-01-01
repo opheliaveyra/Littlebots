@@ -43,3 +43,18 @@ header #net537:empty{display:none}
 #panel .porcelain .who canvas{margin:0}
 #stage #game{border-radius:0}
 #stage #home,#stage #fold{z-index:1}
+.findNote,.findGroup{font:15px/1.55 system-ui,sans-serif;text-align:left;color:#503d51;border:1px solid #d7c69e;border-radius:12px;margin:10px 0;padding:10px 14px;background:#fffaeb}
+.findNote b,.findGroup b{color:#624474}
+#findToast{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(94%,390px);pointer-events:none;margin:0;box-shadow:0 3px 12px #38234933;font-size:14px}
+.findGroup{background:#fffefa;padding:0 14px}
+.findGroup summary{cursor:pointer;padding:12px 0;color:#396955;font-weight:600}
+.findGroup summary:focus-visible{outline:2px solid #694484}
+.findGroup>div{padding:9px 0;border-top:1px dashed #d7c69e}
+.findGroup small{display:block;color:#6c6055}
+#sceneLine{position:absolute;pointer-events:none;inset:8px auto auto 50%;transform:translateX(-50%);width:max-content;max-width:min(94%,34em);padding:7px 13px;background:#fffdf4f2;border:1px solid #d8c9aa;box-shadow:0 2px 4px #46224422;color:#513c52;font:14px/1.5 system-ui,sans-serif;border-radius:12px;text-wrap:pretty}
+#stage:has(#findToast) #sceneLine{display:none}
+.sceneCaption{display:block;clear:both;color:#664d68;padding:8px 4px 2px;font:14px/1.6 system-ui,sans-serif}
+@media(max-height:420px){#sceneLine{top:4px;font-size:13px;padding:4px 9px}}
+.schoolTalk{text-align:left;font:16px/1.65 system-ui,sans-serif;padding:12px 16px;border-radius:14px 14px 14px 3px;margin:10px 6% 10px 0;color:#473954;background:#efebf8}
+.schoolTalk+.schoolTalk{margin:10px 0 10px 6%;border-radius:14px 14px 3px 14px;background:#e7f4e8;color:#294d40}
+.schoolTalk b{display:block;font-size:14px;margin-bottom:4px}

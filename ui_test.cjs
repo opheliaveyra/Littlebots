@@ -29,7 +29,7 @@ const scenarios=`
  for(let i=0;i<5;i++)await go('next')
  for(let i=0;i<4;i++)await go('forward')
  await go('pickup');assert(!v.me.here);await go('drop');assert(v.me.here);assert.equal(v.day,2)
- await go('reset')
+ await go('logout')
 for(let i=1;i<5;i++){
  await go('room:'+i);await go('visit');await go('activity')
  assert(v.me.room===v.rooms[i]);assert($('#room').innerHTML.includes("static/room"+i+".png"))
@@ -40,7 +40,7 @@ for(let i=1;i<5;i++){
 }
 await go('pickup');await go('drop');assert.equal(v.roster[0].eaten,0)
 for(let i of [1,2,4,3,0]){await go('forward');assert.equal(room,i)}
-await go('reset');assert.equal(v.day,1);assert.equal(room,0)
+await go('logout');assert.equal(v.day,1);assert.equal(room,0)
 // Every species and expression uses a distinct, bounded 64px avatar.
 // Exercise wardrobe selection, saving and resetting separately from eye type.
 const base={...presets[4],h:5,e:0,a:0,face:0};
@@ -145,17 +145,15 @@ assert(!ticket())
 const shortTicket='lb.'+'a'.repeat(64)
 v={...sample(),demo:false,cloud:true,seq:10};key='parent-token';web=async (op,id,t,token)=>{assert.equal(op,'live_ticket');assert.equal(token,'parent-token');return {ticket:shortTicket}}
 await watch();assert.equal(socket.protocol,shortTicket);socket.onopen();assert.equal(socket.messages.length,0)
-// The observer snapshot is a read-only allowlist. Never forward account cards,
- // private diary, admissions receipts, or unnamed application placeholders.
- v.roster[0].parent='parent-secret';v.roster[0].agent='student-secret';
+v.roster[0].parent='parent-secret';v.roster[0].agent='student-secret';
  v.roster[0].diary=[{msg:'private diary'}];v.roster.push({id:'99',name:''});
  v.applications=[{proof:'private receipt'}]
- const snap=officialSnapshot(),serialized=JSON.stringify(snap)
- assert.equal(snap.own,String(v.me.id));assert.equal(snap.pupils.length,4)
- assert(!serialized.includes('secret'));assert(!serialized.includes('private'))
- assert.equal(snap.pupils[0].name,v.roster[0].name)
- const oldSocket=socket;logout();assert(oldSocket.closed)
- assert.equal(officialSnapshot(),null)
+ const snap=officialSnapshot(),serialized=JSON.stringify(snap);
+ assert.equal(snap.own,String(v.me.id));assert.equal(snap.pupils.length,4);
+ assert(!serialized.includes('secret'));assert(!serialized.includes('private'));
+ assert.equal(snap.pupils[0].name,v.roster[0].name);
+ const oldSocket=socket;logout();assert(oldSocket.closed);
+ assert.equal(officialSnapshot(),null);
  console.log('PASS: observer receives only public roster information')
 console.log('PASS: cloud realtime uses a short-lived ticket rather than a parent card')
 console.log('PASS: request, approve, revoke, reopen and claim')

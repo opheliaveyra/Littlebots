@@ -24,7 +24,7 @@ function officialUpdate(){
 function openOfficialCampus(){
  if(!key||v.demo||!v.cloud)return openCampus();
  officialClose();
- panel('校园','<iframe id="official-campus" title="校园实时观察" src="/campus/index.html" referrerpolicy="no-referrer"></iframe>');
+ panel('校园','<iframe id="official-campus" title="校园实时观察" src="/campus/observe.html" referrerpolicy="no-referrer"></iframe>');
  officialFrame=$('#official-campus');
 }
 if(typeof window!=='undefined')window.addEventListener('message',e=>{

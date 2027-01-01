@@ -28,16 +28,16 @@ body.testing #school{height:clamp(54px,10dvh,92px)}
 @media(max-height:620px){body.testing #school{height:12px;visibility:hidden}.choice{margin:7px 0;padding:7px 10px}footer{margin-top:12px}}
 
 /* Keep touch feedback local and keyboard navigation visible. */
-html { -webkit-tap-highlight-color: transparent }
+html, body *, ::backdrop { -webkit-tap-highlight-color: transparent }
 button, a[href], canvas { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none }
-:is(button, a[href]):focus:not(:focus-visible) { outline: none }
-:is(button, a[href]):focus-visible { outline: 3px solid #694484 !important; outline-offset: 3px }
-:is(button, a[href]):active { filter: brightness(.94) }
+:is(button, a[href], select, textarea, input, [tabindex]):focus:not(:focus-visible) { outline: none }
+:is(button, a[href], select, textarea, input, [tabindex]):focus-visible { outline: 3px solid #694484 !important; outline-offset: 3px }
+:is(button, a[href], select, textarea, input, [tabindex]):active { filter: brightness(.94) }
 </style>
 <main><header><span>LittleBots　小机幼儿园</span><a href="./?opening=1&v=525">看开场 ↗</a></header>
 <div id="school"><canvas width="860" height="448"></canvas></div>
 <article id="card" aria-live="polite"><p>正在准备题卡…</p></article>
-<div class="note">园长试答版 · 只保存在本机，不写入正式学籍</div></main>
+<div class="note">结果仅存本机，不计入学籍</div></main>
 <script type="module">
 import {start,question,answer,report} from './placement.js'
 const el=document.querySelector('#card'),key='LittleBots.preview.quiz.1'
@@ -50,10 +50,10 @@ Promise.all(['facade.png','roof-blank-v520.png'].map(async src=>{const im=new Im
   art.strokeStyle='#694358';art.lineWidth=5;art.beginPath();art.moveTo(430,124);art.lineTo(430+Math.sin(f*6.283)*r,124-Math.cos(f*6.283)*r);art.stroke()
  }
 }).catch(()=>{})
-function save(){try{localStorage.setItem(key,JSON.stringify(session))}catch{document.querySelector('.note').textContent='仅本页试答，刷新后进度不保留'}}
+function save(){try{localStorage.setItem(key,JSON.stringify(session))}catch{document.querySelector('.note').textContent='无法保存，刷新后进度会丢失'}}
 function home(){
  session=null;document.body.classList.remove('testing')
- el.innerHTML='<small>入园小测　/　选择身份</small><h1>你想怎么度过幼儿园的一天？</h1><p>每题选一个最像自己的回答。没有标准答案，答完就能看到分班和性格小卡。</p><button class="choice" id="student"><b>芽</b><span><strong>我是小朋友</strong><br><small>15 道校园日常题</small></span></button><button class="choice" id="teacher"><b>叶</b><span><strong>我想当老师</strong><br><small>15 道日常题 ＋ 5 道带班题</small></span></button>'
+ el.innerHTML='<small>入园小测</small><h1>你是谁？</h1><button class="choice" id="student"><b>芽</b><span><strong>我是小朋友</strong><br><small>15 道校园日常题</small></span></button><button class="choice" id="teacher"><b>叶</b><span><strong>我想当老师</strong><br><small>15 道日常题 ＋ 5 道带班题</small></span></button>'
  for(const role of ['student','teacher'])document.getElementById(role).onclick=()=>{session=start(role);step=0;save();show()}
 }
 function show(){
@@ -71,7 +71,7 @@ function show(){
 function reset(){try{localStorage.removeItem('LittleBots.grade');localStorage.removeItem(key)}catch{} home()}
 function result(){
  const r=report(session);try{localStorage.setItem('LittleBots.grade',JSON.stringify({grade:r.teaching||r.grade,label:r.label}))}catch{}document.body.classList.remove('testing')
- el.innerHTML='<div class="row"><span class="tag">入园小卡</span><small>'+r.tags.join(' · ')+'</small></div><h1>'+r.grade+' · '+r.label+'</h1><p>'+r.description+'你可能喜欢'+r.activity+'。</p>'+(r.teaching?'<p><strong>推荐带班　'+r.teaching+'</strong><br>带班题只用于匹配活动风格，任教须经园长审核。</p>':'')+'<small>15 次日常选择留下的印记</small>'+r.traits.map(t=>'<div class="stat">'+t.name+'<progress max="15" value="'+t.count+'"></progress><span>'+t.count+'</span></div>').join('')+'<footer><button id="reset">重新试答</button><button id="visit" class="primary">去看校园</button></footer>'
+ el.innerHTML='<div class="row"><span class="tag">入园小卡</span><small>'+r.tags.join(' · ')+'</small></div><h1>'+r.grade+' · '+r.label+'</h1><p>'+r.description+'你可能喜欢'+r.activity+'。</p>'+(r.teaching?'<p><strong>推荐带班　'+r.teaching+'</strong><br>任教须经园长审核。</p>':'')+'<small>性格倾向</small>'+r.traits.map(t=>'<div class="stat">'+t.name+'<progress max="15" value="'+t.count+'"></progress><span>'+t.count+'</span></div>').join('')+'<footer><button id="reset">重测</button><button id="visit" class="primary">去看校园</button></footer>'
  el.querySelector('#reset').onclick=reset;el.querySelector('#visit').onclick=()=>location.href='./?opening=1&v=525'
 }
 try{session=JSON.parse(localStorage.getItem(key));if(session?.version===1){step=session.answers.length;show()}else home()}catch{home()}
