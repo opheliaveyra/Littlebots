@@ -1,0 +1,15 @@
+/* Only the signed-in observer uses these controls. */
+.official-map-note{
+ position:absolute;inset:10px auto auto 10px;z-index:1;
+ display:block;padding:5px 8px;border-radius:6px;
+ color:#574655;background:#fffcf0e8;font:12px/1.2 system-ui,sans-serif;
+ pointer-events:none;
+}
+header select{
+ min-width:0;max-width:36vw;height:38px;border:1px solid #dfd5c9;
+ border-radius:9px;padding:4px 8px;background:#fffefa;color:#543953;
+ font:inherit;
+}
+@media(orientation:landscape) and (max-height:600px){
+ .official-map-note{inset:max(10px,env(safe-area-inset-top)) auto auto max(12px,env(safe-area-inset-left))}
+}

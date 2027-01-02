@@ -32,5 +32,7 @@ replaceRequired("function save(){if(review533||location.hash==='#family'||locati
 replaceRequired("const family536=location.hash==='#family'||!!spectator537","const family536=true")
 replaceRequired("document.fonts.load('12px latin')]).then(()=>{if(slot537){","document.fonts.load('12px latin')]).then(()=>{startOfficialObserver();return;if(slot537){")
 replaceRequired('arrivalStory();if(a){flash=t+360;', 'if(a){flash=t+360;')
+replaceRequired('<link rel="stylesheet" href="porcelain.css">','<link rel="stylesheet" href="porcelain.css"><link rel="stylesheet" href="observer.css">')
 copyFileSync('cloud/campus/observer.js',campus+'/observer.js')
+copyFileSync('cloud/campus/observer.css',campus+'/observer.css')
 writeFileSync(campus+'/observe.html',observer)

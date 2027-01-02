@@ -4,7 +4,7 @@
 function startOfficialObserver(){
  const source=window.parent;
  const origin=location.origin;
- if(source===window){document.body.replaceChildren(document.createTextNode('请从小机幼儿园官网登录后进入校园。'));return;}
+ if(source===window){document.querySelector('main').hidden=true;document.body.append(document.createTextNode('请从小机幼儿园官网登录后进入校园。'));return;}
  const targetRooms={'教室':0,'画室':11,'操场':5,'午睡室':1,'点心屋':6};
  let view=null,following=true,selection=null,roomReady=false;
  const portraits=new Map(),locations=new Map();
@@ -20,11 +20,11 @@ function startOfficialObserver(){
  header.insertBefore(select,$('net537'));
  select.onchange=()=>{following=false;switchRoom(Number(select.value));};
  $('home').textContent='跟随自家小机';
- $('home').onclick=()=>{const k=view?.pupils.find(k=>k.id===view.own&&k.here);if(!k){$('net537').textContent='自家小机不在园内';return;}following=true;switchRoom(targetRooms[k.room]??5)};
+ $('home').onclick=()=>{const k=view?.pupils.find(k=>k.id===view.own&&k.here);if(!k){$('net537').textContent='自家小机不在园内';return;}following=true;touchZoom=1;switchRoom(targetRooms[k.room]??5);resize()};
  addButton(footer,'花名册',()=>listPupils());
  const diaryButton=addButton(footer,'成长日记',()=>source.postMessage({type:'littlebots:diary'},origin));
- $('fold').hidden=true;
- const notice=document.createElement('small');notice.textContent='实时房间与心情 · 房间内位置为示意';footer.append(notice);
+ $('fold').hidden=false;
+ const notice=document.createElement('small');notice.className='official-map-note';notice.textContent='房间位置示意';$('stage').append(notice);
  const imageFor=k=>{
   let image=portraits.get(k.id);if(image?.src===k.sprite)return image;
   image=new Image();image.src=k.sprite;portraits.set(k.id,image);return image;
@@ -102,6 +102,10 @@ function startOfficialObserver(){
   const a=kids.filter(q=>Math.abs(q.x-x)*S<=32&&y<=q.y&&y>=q.y-64/S).sort((a,b)=>b.y-a.y)[0];
   if(a)card(a.real);
  };
+ // Manual zoom must detach the camera before computing its finger/wheel anchor.
+ // Keep observing server updates, but do not recenter or switch the chosen room
+ // until the family explicitly requests Follow again.
+ const zoom=zoom537;zoom537=(factor,x,y)=>{following=false;focus=null;zoom(factor,x,y)};
  const move=g.onpointermove;g.onpointermove=e=>{move(e);if(press?.drag)following=false};
  $('net537').textContent='正在连接';
  window.addEventListener('message',e=>{

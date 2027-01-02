@@ -27,7 +27,8 @@ function createObserver(parent=true){
  const source={postMessage:(data,origin)=>msgs.push({data,origin})};win.parent=parent?source:win
  const sandbox={window:win,document:root,location:{origin:'https://school.example'},Image,$:get,
   groups:Array.from({length:23},()=>[{name:'prototype child'}]),names:Array.from({length:23},(_,i)=>'room'+i),
-  room:0,kids:[],autoplay:true,panel,pop,focus:null,pan:null,child:()=>{},g:{onpointermove(){}},
+  room:0,kids:[],autoplay:true,panel,pop,focus:null,pan:null,touchZoom:3,resize(){},child:()=>{},g:{onpointermove(){}},
+  zoom537(factor,x,y){sandbox.zoomed={factor,x,y,focused:sandbox.focus};sandbox.pan={x,y}},
   valid:()=>true,place(j){sandbox.room=j;sandbox.kids=sandbox.groups[j];sandbox.kids.push({name:'demo'})},
   modal(name){pop.showModal();panel.replaceChildren();pop.title=name},
   btn(name,fn){const b=new Element();b.textContent=name;b.onclick=fn;panel.append(b)},
@@ -61,8 +62,16 @@ test('official observer follows real room changes and refuses fake snapshots',()
  call(w,b,'act',{action:'午睡'},60);o.send(snapshot())
  assert.equal(o.sandbox.kids.length,1)
  assert.equal(o.sandbox.focus.x,point)
+ o.sandbox.zoom537(2,300,100);
+ assert.equal(o.sandbox.zoomed.focused,null);
+ assert.equal(o.sandbox.pan.x,300);
  call(w,a,'act',{action:'搭积木'},60);o.send(snapshot())
- assert.equal(o.sandbox.room,5)
+ assert.equal(o.sandbox.room,0);
+ assert.equal(o.sandbox.focus,null);
+ assert.equal(o.sandbox.pan.x,300);
+ o.get('home').onclick();
+ assert.equal(o.sandbox.room,5);
+ assert.equal(o.sandbox.touchZoom,1)
  assert.equal(o.sandbox.focus.real.id,a.id)
  const select=o.header.children.find(e=>e.attrs['aria-label']==='查看场景')
  select.value=1;select.onchange();assert.equal(o.sandbox.room,1);assert.equal(o.sandbox.kids[0].real.id,b.id)
